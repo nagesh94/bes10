@@ -27,25 +27,21 @@ export default async function Stage6Page({ params }: { params: Promise<{ id: str
   if (!actor || !can(actor, "portal.meter")) notFound();
   const canDeleteDocs = can(actor, "document.delete");
 
-  const [row] = await db
-    .select({ project: projects, contact: contacts })
-    .from(projects)
-    .innerJoin(contacts, eq(projects.contactId, contacts.id))
-    .where(eq(projects.id, id))
-    .limit(1);
+  // One batch: each read is a round trip to the database and none depends on
+  // another. Only the DISCOM waits, since it is found through the application.
+  const [[row], [application], [connection], [refs], docRows] = await Promise.all([
+    db
+      .select({ project: projects, contact: contacts })
+      .from(projects)
+      .innerJoin(contacts, eq(projects.contactId, contacts.id))
+      .where(eq(projects.id, id))
+      .limit(1),
+    db.select().from(applicationDetails).where(eq(applicationDetails.projectId, id)).limit(1),
+    db.select().from(electricityConnections).where(eq(electricityConnections.projectId, id)).limit(1),
+    db.select().from(externalRefs).where(eq(externalRefs.projectId, id)).limit(1),
+    db.select().from(documentsTable).where(and(eq(documentsTable.projectId, id), isNull(documentsTable.deletedAt))),
+  ]);
   if (!row) notFound();
-
-  const [application] = await db
-    .select()
-    .from(applicationDetails)
-    .where(eq(applicationDetails.projectId, id))
-    .limit(1);
-  const [connection] = await db
-    .select()
-    .from(electricityConnections)
-    .where(eq(electricityConnections.projectId, id))
-    .limit(1);
-  const [refs] = await db.select().from(externalRefs).where(eq(externalRefs.projectId, id)).limit(1);
 
   // URLs live in master data, so another zone is an admin edit, not a deploy.
   const [discom] = application?.discomCompanyId
@@ -56,7 +52,6 @@ export default async function Stage6Page({ params }: { params: Promise<{ id: str
         .limit(1)
     : await db.select().from(discomCompanies).limit(1);
 
-  const docRows = await db.select().from(documentsTable).where(and(eq(documentsTable.projectId, id), isNull(documentsTable.deletedAt)));
   const receipt = docRows
     .filter((d) => d.docType === "METER_RECEIPT")
     .sort((a, b) => b.uploadedAt.getTime() - a.uploadedAt.getTime())[0];

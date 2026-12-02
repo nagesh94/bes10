@@ -11,6 +11,7 @@ export type NavKey =
   | "partners"
   | "documents"
   | "dcr"
+  | "service"
   | "admin"
   | "myJobs"
   | "myReferrals";
@@ -40,6 +41,7 @@ export async function visibleNavItems(actor: Actor): Promise<NavItem[]> {
     { href: "/estimates", key: "estimates", show: can(actor, "money.read") },
     { href: "/partners", key: "partners", show: can(actor, "partner.read") },
     { href: "/documents", key: "documents", show: can(actor, "document.read") },
+    { href: "/service", key: "service", show: can(actor, "service.read") },
     { href: "/dcr/dashboard", key: "dcr", show: can(actor, "document.read") },
     { href: "/admin/users", key: "admin", show: can(actor, "admin.users") },
     { href: "/installer", key: "myJobs", show: hasRole(actor, "INSTALLER") },

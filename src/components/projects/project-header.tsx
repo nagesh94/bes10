@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Calculator, ClipboardList, FileStack, IndianRupee } from "lucide-react";
+import { Calculator, ClipboardList, FileStack, IndianRupee, Sparkles } from "lucide-react";
 import type { ProjectHeaderData } from "@/lib/projects/header";
 import { FlagsChip } from "@/components/projects/flags-chip";
 import { LifecycleSelect } from "@/components/projects/lifecycle-select";
@@ -114,6 +114,12 @@ export function ProjectHeader({
             <ClipboardList size={15} strokeWidth={2} aria-hidden />
             {t("summary")}
           </Link>
+          {data.lifecycleStage === "CUSTOMER" ? (
+            <Link href={`/projects/${data.id}/service`} className={chip}>
+              <Sparkles size={15} strokeWidth={2} aria-hidden />
+              {t("service")}
+            </Link>
+          ) : null}
         </div>
       </div>
 

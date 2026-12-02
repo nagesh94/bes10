@@ -28,12 +28,47 @@ export default async function Stage4Page({ params }: { params: Promise<{ id: str
   const [actor, t, tl] = await Promise.all([getActor(), getTranslations("stage"), getTranslations("labels")]);
   if (!actor) notFound();
 
-  const [row] = await db
-    .select({ project: projects, contact: contacts })
-    .from(projects)
-    .innerJoin(contacts, eq(projects.contactId, contacts.id))
-    .where(eq(projects.id, id))
-    .limit(1);
+  // Everything the page reads goes out as one batch: each read is a round
+  // trip to the database, and none depends on another. The permission check
+  // still runs before anything is rendered, so a refused visitor sees none of it.
+  const [[row], installerIds, material, [earthing], [install], [survey], cableMakeRows, galleries] =
+    await Promise.all([
+      db
+        .select({ project: projects, contact: contacts })
+        .from(projects)
+        .innerJoin(contacts, eq(projects.contactId, contacts.id))
+        .where(eq(projects.id, id))
+        .limit(1),
+      installerIdsFor(id),
+      db
+        .select()
+        .from(materialConsumption)
+        .where(eq(materialConsumption.projectId, id))
+        .orderBy(asc(materialConsumption.sortOrder)),
+      db.select().from(earthingRecords).where(eq(earthingRecords.projectId, id)).limit(1),
+      db
+        .select({ pipesUsed: installations.pipesUsed })
+        .from(installations)
+        .where(eq(installations.projectId, id))
+        .limit(1),
+      db
+        .select({ pipesRequired: siteSurveys.pipesRequired })
+        .from(siteSurveys)
+        .where(eq(siteSurveys.projectId, id))
+        .limit(1),
+      db
+        .select({ name: cableMakes.name })
+        .from(cableMakes)
+        .where(eq(cableMakes.active, true))
+        .orderBy(asc(cableMakes.name)),
+      // One round trip per grid, in parallel.
+      Promise.all(
+        REQUIRED_PHOTO_TYPES.map(async (type) => ({
+          type,
+          photos: await getPhotoThumbUrls(id, type),
+        })),
+      ),
+    ]);
   if (!row) notFound();
 
   // Installers reach their own jobs only. Anybody assigned can add evidence —
@@ -41,49 +76,11 @@ export default async function Stage4Page({ params }: { params: Promise<{ id: str
   if (
     !can(actor, "evidence.write", {
       assignedEmployeeId: row.project.assignedEmployeeId,
-      assignedInstallerIds: await installerIdsFor(id),
+      assignedInstallerIds: installerIds,
     })
   ) {
     notFound();
   }
-
-  const material = await db
-    .select()
-    .from(materialConsumption)
-    .where(eq(materialConsumption.projectId, id))
-    .orderBy(asc(materialConsumption.sortOrder));
-
-  const [earthing] = await db
-    .select()
-    .from(earthingRecords)
-    .where(eq(earthingRecords.projectId, id))
-    .limit(1);
-
-  const [install] = await db
-    .select({ pipesUsed: installations.pipesUsed })
-    .from(installations)
-    .where(eq(installations.projectId, id))
-    .limit(1);
-
-  const [survey] = await db
-    .select({ pipesRequired: siteSurveys.pipesRequired })
-    .from(siteSurveys)
-    .where(eq(siteSurveys.projectId, id))
-    .limit(1);
-
-  const cableMakeRows = await db
-    .select({ name: cableMakes.name })
-    .from(cableMakes)
-    .where(eq(cableMakes.active, true))
-    .orderBy(asc(cableMakes.name));
-
-  // One round trip per grid, in parallel.
-  const galleries = await Promise.all(
-    REQUIRED_PHOTO_TYPES.map(async (type) => ({
-      type,
-      photos: await getPhotoThumbUrls(id, type),
-    })),
-  );
 
   const covered = galleries.filter((g) => g.photos.length > 0).length;
 

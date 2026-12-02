@@ -41,5 +41,7 @@
   "cancel": "Cancel",
   "auditNote": "Recorded in the audit log against your name.",
   "noPortalUrl": "No portal URL set for this DISCOM.",
-  "opensNewTab": "opens in a new tab"
+  "opensNewTab": "opens in a new tab",
+  "markCompleted": "Mark as completed",
+  "marking": "Marking…"
 }

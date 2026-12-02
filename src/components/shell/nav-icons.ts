@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   BadgeCheck,
   Wallet,
+  Sparkles,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
@@ -29,6 +30,7 @@ export const NAV_ICON: Record<string, LucideIcon> = {
   partners: Handshake,
   documents: FileStack,
   dcr: BadgeCheck,
+  service: Sparkles,
   admin: ShieldCheck,
   myJobs: Wrench,
   myReferrals: Share2,

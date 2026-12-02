@@ -36,27 +36,21 @@ export default async function Stage7Page({ params }: { params: Promise<{ id: str
   if (!actor || !can(actor, "document.generate")) notFound();
   const canDeleteDocs = can(actor, "document.delete");
 
-  const [row] = await db
-    .select({ project: projects, contact: contacts })
-    .from(projects)
-    .innerJoin(contacts, eq(projects.contactId, contacts.id))
-    .where(eq(projects.id, id))
-    .limit(1);
+  // One batch: each read is a round trip to the database and none depends on
+  // another.
+  const [[row], [application], [install], [refs], docRows] = await Promise.all([
+    db
+      .select({ project: projects, contact: contacts })
+      .from(projects)
+      .innerJoin(contacts, eq(projects.contactId, contacts.id))
+      .where(eq(projects.id, id))
+      .limit(1),
+    db.select().from(applicationDetails).where(eq(applicationDetails.projectId, id)).limit(1),
+    db.select().from(installations).where(eq(installations.projectId, id)).limit(1),
+    db.select().from(externalRefs).where(eq(externalRefs.projectId, id)).limit(1),
+    db.select().from(documentsTable).where(and(eq(documentsTable.projectId, id), isNull(documentsTable.deletedAt))),
+  ]);
   if (!row) notFound();
-
-  const [application] = await db
-    .select()
-    .from(applicationDetails)
-    .where(eq(applicationDetails.projectId, id))
-    .limit(1);
-  const [install] = await db
-    .select()
-    .from(installations)
-    .where(eq(installations.projectId, id))
-    .limit(1);
-  const [refs] = await db.select().from(externalRefs).where(eq(externalRefs.projectId, id)).limit(1);
-
-  const docRows = await db.select().from(documentsTable).where(and(eq(documentsTable.projectId, id), isNull(documentsTable.deletedAt)));
   const latestOf = (type: string) =>
     docRows
       .filter((d) => d.docType === type)

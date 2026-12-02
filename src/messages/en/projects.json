@@ -96,6 +96,7 @@
     "paymentPlan": "Payment plan",
     "costCalculator": "Cost calculator",
     "summary": "Summary",
+    "service": "Service",
     "readyToClose": "Ready to close",
     "inProgress": "In progress",
     "movingOn": "Moving on with {count, plural, one {# line} other {# lines}} still open:",

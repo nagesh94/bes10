@@ -97,6 +97,24 @@ export const auth = betterAuth({
   session: {
     expiresIn: 60 * 60 * 24 * 30,
     updateAge: 60 * 60 * 24,
+    /**
+     * A signed copy of the session in a short-lived cookie, so a page view
+     * does not have to fetch the session row from the database first.
+     *
+     * Every page starts with this lookup, and the database is a round trip
+     * of ~70 ms away (far more when a connection has to be opened) — it was
+     * a large part of the wait on every click.
+     *
+     * What stays live: `getActor` still reads the user row on every request,
+     * so a deactivated account or a role change takes effect immediately.
+     * What is delayed: a session deleted on the server (signed out on
+     * another device) can still read pages from this browser for up to
+     * `maxAge`. Signing out here clears the cookie at once.
+     */
+    cookieCache: {
+      enabled: true,
+      maxAge: 5 * 60,
+    },
   },
 
   plugins: [nextCookies()],

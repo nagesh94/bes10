@@ -35,15 +35,33 @@ export default async function Stage2Page({ params }: { params: Promise<{ id: str
   if (!actor || !can(actor, "document.upload")) notFound();
   const canDeleteDocs = can(actor, "document.delete");
 
-  const [row] = await db
-    .select({ project: projects, contact: contacts })
-    .from(projects)
-    .innerJoin(contacts, eq(projects.contactId, contacts.id))
-    .where(eq(projects.id, id))
-    .limit(1);
+  // One batch: each read is a round trip to the database and none depends on
+  // another.
+  const [[row], docRows, [plan], [bank]] = await Promise.all([
+    db
+      .select({ project: projects, contact: contacts })
+      .from(projects)
+      .innerJoin(contacts, eq(projects.contactId, contacts.id))
+      .where(eq(projects.id, id))
+      .limit(1),
+    db.select().from(documentsTable).where(and(eq(documentsTable.projectId, id), isNull(documentsTable.deletedAt))),
+    // Which mode a plan is in, and whether it has a value on it, are workflow
+    // facts rather than amounts — `total_value` is read as a boolean and never
+    // reaches the page, so this is safe for any role.
+    db
+      .select({ mode: paymentPlans.mode, hasValue: sql<boolean>`${paymentPlans.totalValue} > 0` })
+      .from(paymentPlans)
+      .where(eq(paymentPlans.projectId, id))
+      .limit(1),
+    // Whether there is a co-applicant changes what the bank file contains.
+    db
+      .select({ hasCoApplicant: bankAccounts.hasCoApplicant })
+      .from(bankAccounts)
+      .where(eq(bankAccounts.projectId, id))
+      .limit(1),
+  ]);
   if (!row) notFound();
 
-  const docRows = await db.select().from(documentsTable).where(and(eq(documentsTable.projectId, id), isNull(documentsTable.deletedAt)));
   const docFor = (type: string, where: (d: (typeof docRows)[number]) => boolean = () => true) => {
     const match = docRows
       .filter((d) => d.docType === type && where(d))
@@ -59,23 +77,8 @@ export default async function Stage2Page({ params }: { params: Promise<{ id: str
       : null;
   };
 
-  // Which mode a plan is in, and whether it has a value on it, are workflow
-  // facts rather than amounts — `total_value` is read as a boolean and never
-  // reaches the page, so this is safe for any role.
-  const [plan] = await db
-    .select({ mode: paymentPlans.mode, hasValue: sql<boolean>`${paymentPlans.totalValue} > 0` })
-    .from(paymentPlans)
-    .where(eq(paymentPlans.projectId, id))
-    .limit(1);
   const financed = involvesFinance(plan?.mode ?? null);
   const planSettled = Boolean(plan?.hasValue);
-
-  // Whether there is a co-applicant changes what the bank file contains.
-  const [bank] = await db
-    .select({ hasCoApplicant: bankAccounts.hasCoApplicant })
-    .from(bankAccounts)
-    .where(eq(bankAccounts.projectId, id))
-    .limit(1);
   const hasCoApplicant = Boolean(bank?.hasCoApplicant);
   const isAdmin = hasRole(actor, "ADMIN");
   // A quotation states a price, so the maker only appears for a role allowed

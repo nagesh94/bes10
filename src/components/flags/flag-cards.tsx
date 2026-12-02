@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
-import { saveLoadChange, saveNameChange, waiveFlag } from "@/app/actions/flags";
+import { resolveFlag, saveLoadChange, saveNameChange, waiveFlag } from "@/app/actions/flags";
 
 const field =
   "h-11 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-[15px] text-[var(--ink)] outline-none focus:border-[var(--orange)]";
@@ -121,6 +121,31 @@ export function LoadChangeForm({
         {pending ? t("saving") : t("save")}
       </button>
     </form>
+  );
+}
+
+/** Closes the flag once the DISCOM change is done. */
+export function MarkFlagCompleted({ projectId, flagId }: { projectId: string; flagId: number }) {
+  const t = useTranslations("flags");
+  const router = useRouter();
+  const [pending, setPending] = useState(false);
+
+  async function onClick() {
+    setPending(true);
+    await resolveFlag(projectId, flagId);
+    setPending(false);
+    router.refresh();
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={pending}
+      className="mt-4 h-11 w-full cursor-pointer rounded-lg border border-[var(--green-border)] bg-[var(--green-soft)] text-[13.5px] font-bold text-[var(--green-text)] disabled:opacity-60"
+    >
+      {pending ? t("marking") : t("markCompleted")}
+    </button>
   );
 }
 

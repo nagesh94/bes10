@@ -43,57 +43,54 @@ export default async function InstallerInstallationPage({
   const job = await loadJob(id, "installation.write");
   if (!job) notFound();
 
-  const isDcr = await projectIsDcr(id);
-  const [install] = await db
-    .select()
-    .from(installations)
-    .where(eq(installations.projectId, id))
-    .limit(1);
-  const [survey] = await db
-    .select({ pipesRequired: siteSurveys.pipesRequired })
-    .from(siteSurveys)
-    .where(eq(siteSurveys.projectId, id))
-    .limit(1);
-  const comboOptions = await loadInstallationComboOptions();
-  const serials = await db
-    .select()
-    .from(panelSerials)
-    .where(eq(panelSerials.projectId, id))
-    .orderBy(asc(panelSerials.sortOrder));
-  const members = await db
-    .select()
-    .from(structureMembers)
-    .where(eq(structureMembers.projectId, id))
-    .orderBy(asc(structureMembers.sortOrder));
-  const [battery] = await db
-    .select()
-    .from(batteryBanks)
-    .where(eq(batteryBanks.projectId, id))
-    .limit(1);
-  const cells = await db
-    .select()
-    .from(batterySerials)
-    .where(eq(batterySerials.projectId, id))
-    .orderBy(asc(batterySerials.sortOrder));
-  const material = await db
-    .select()
-    .from(materialConsumption)
-    .where(eq(materialConsumption.projectId, id))
-    .orderBy(asc(materialConsumption.sortOrder));
-  const [earthing] = await db
-    .select()
-    .from(earthingRecords)
-    .where(eq(earthingRecords.projectId, id))
-    .limit(1);
-  const cableMakeRows = await db
-    .select({ name: cableMakes.name })
-    .from(cableMakes)
-    .where(eq(cableMakes.active, true))
-    .orderBy(asc(cableMakes.name));
-
-  const galleries = await Promise.all(
-    REQUIRED_PHOTO_TYPES.map(async (type) => ({ type, photos: await getPhotoThumbUrls(id, type) })),
-  );
+  // The job check above is the permission gate; after it, every read goes out
+  // as one batch. Each is a round trip to the database, and on a phone signal
+  // ten of them in a row was most of the wait for this page.
+  const [
+    isDcr,
+    [install],
+    [survey],
+    comboOptions,
+    serials,
+    members,
+    [battery],
+    cells,
+    material,
+    [earthing],
+    cableMakeRows,
+    galleries,
+  ] = await Promise.all([
+    projectIsDcr(id),
+    db.select().from(installations).where(eq(installations.projectId, id)).limit(1),
+    db
+      .select({ pipesRequired: siteSurveys.pipesRequired })
+      .from(siteSurveys)
+      .where(eq(siteSurveys.projectId, id))
+      .limit(1),
+    loadInstallationComboOptions(),
+    db.select().from(panelSerials).where(eq(panelSerials.projectId, id)).orderBy(asc(panelSerials.sortOrder)),
+    db
+      .select()
+      .from(structureMembers)
+      .where(eq(structureMembers.projectId, id))
+      .orderBy(asc(structureMembers.sortOrder)),
+    db.select().from(batteryBanks).where(eq(batteryBanks.projectId, id)).limit(1),
+    db.select().from(batterySerials).where(eq(batterySerials.projectId, id)).orderBy(asc(batterySerials.sortOrder)),
+    db
+      .select()
+      .from(materialConsumption)
+      .where(eq(materialConsumption.projectId, id))
+      .orderBy(asc(materialConsumption.sortOrder)),
+    db.select().from(earthingRecords).where(eq(earthingRecords.projectId, id)).limit(1),
+    db
+      .select({ name: cableMakes.name })
+      .from(cableMakes)
+      .where(eq(cableMakes.active, true))
+      .orderBy(asc(cableMakes.name)),
+    Promise.all(
+      REQUIRED_PHOTO_TYPES.map(async (type) => ({ type, photos: await getPhotoThumbUrls(id, type) })),
+    ),
+  ]);
   const covered = galleries.filter((g) => g.photos.length > 0).length;
   const isHybrid = install?.isHybrid ?? false;
 

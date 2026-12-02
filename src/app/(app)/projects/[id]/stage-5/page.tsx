@@ -29,35 +29,28 @@ export default async function Stage5Page({ params }: { params: Promise<{ id: str
   if (!actor || !can(actor, "portal.dcr")) notFound();
   const canDeleteDocs = can(actor, "document.delete");
 
-  const [row] = await db
-    .select({ project: projects, contact: contacts })
-    .from(projects)
-    .innerJoin(contacts, eq(projects.contactId, contacts.id))
-    .where(eq(projects.id, id))
-    .limit(1);
+  // One batch: each read is a round trip to the database and none depends on
+  // another. Only the supplier check waits, since it needs the serials.
+  const [[row], [application], [refs], [install], serialRows, docRows] = await Promise.all([
+    db
+      .select({ project: projects, contact: contacts })
+      .from(projects)
+      .innerJoin(contacts, eq(projects.contactId, contacts.id))
+      .where(eq(projects.id, id))
+      .limit(1),
+    db.select().from(applicationDetails).where(eq(applicationDetails.projectId, id)).limit(1),
+    db.select().from(externalRefs).where(eq(externalRefs.projectId, id)).limit(1),
+    db.select().from(installations).where(eq(installations.projectId, id)).limit(1),
+    db
+      .select()
+      .from(panelSerials)
+      .where(eq(panelSerials.projectId, id))
+      .orderBy(asc(panelSerials.sortOrder)),
+    db.select().from(documentsTable).where(and(eq(documentsTable.projectId, id), isNull(documentsTable.deletedAt))),
+  ]);
   if (!row) notFound();
 
-  const [application] = await db
-    .select()
-    .from(applicationDetails)
-    .where(eq(applicationDetails.projectId, id))
-    .limit(1);
-  const [refs] = await db.select().from(externalRefs).where(eq(externalRefs.projectId, id)).limit(1);
-  const [install] = await db
-    .select()
-    .from(installations)
-    .where(eq(installations.projectId, id))
-    .limit(1);
-
-  const serialRows = await db
-    .select()
-    .from(panelSerials)
-    .where(eq(panelSerials.projectId, id))
-    .orderBy(asc(panelSerials.sortOrder));
-
   const supplierDcr = summarise(await checkSerials(id, serialRows.map((s) => s.serialNo)));
-
-  const docRows = await db.select().from(documentsTable).where(and(eq(documentsTable.projectId, id), isNull(documentsTable.deletedAt)));
   const certificate = docRows
     .filter((d) => d.docType === "DCR_CERTIFICATE")
     .sort((a, b) => b.uploadedAt.getTime() - a.uploadedAt.getTime())[0];

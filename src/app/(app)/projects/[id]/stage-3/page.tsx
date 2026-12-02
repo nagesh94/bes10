@@ -30,47 +30,52 @@ export default async function Stage3Page({ params }: { params: Promise<{ id: str
   const [actor, t] = await Promise.all([getActor(), getTranslations("stage")]);
   if (!actor) notFound();
 
-  const [row] = await db
-    .select({ project: projects, contact: contacts })
-    .from(projects)
-    .innerJoin(contacts, eq(projects.contactId, contacts.id))
-    .where(eq(projects.id, id))
-    .limit(1);
+  // Everything the page reads goes out as one batch: each read is a round
+  // trip to the database, and none depends on another. The permission check
+  // still runs before anything is rendered, so a refused visitor sees none of it.
+  const [[row], installerIds, [install], isDcr, comboOptions, serials, members, [battery], cells, docRows] =
+    await Promise.all([
+      db
+        .select({ project: projects, contact: contacts })
+        .from(projects)
+        .innerJoin(contacts, eq(projects.contactId, contacts.id))
+        .where(eq(projects.id, id))
+        .limit(1),
+      installerIdsFor(id),
+      db.select().from(installations).where(eq(installations.projectId, id)).limit(1),
+      projectIsDcr(id),
+      loadInstallationComboOptions(),
+      db
+        .select()
+        .from(panelSerials)
+        .where(eq(panelSerials.projectId, id))
+        .orderBy(asc(panelSerials.sortOrder)),
+      db
+        .select()
+        .from(structureMembers)
+        .where(eq(structureMembers.projectId, id))
+        .orderBy(asc(structureMembers.sortOrder)),
+      db.select().from(batteryBanks).where(eq(batteryBanks.projectId, id)).limit(1),
+      db
+        .select()
+        .from(batterySerials)
+        .where(eq(batterySerials.projectId, id))
+        .orderBy(asc(batterySerials.sortOrder)),
+      db.select().from(documentsTable).where(and(eq(documentsTable.projectId, id), isNull(documentsTable.deletedAt))),
+    ]);
   if (!row) notFound();
 
   // Installers only reach their own jobs.
   if (
     !can(actor, "installation.write", {
       assignedEmployeeId: row.project.assignedEmployeeId,
-      assignedInstallerIds: await installerIdsFor(id),
+      assignedInstallerIds: installerIds,
     })
   ) {
     notFound();
   }
 
-  const [install] = await db.select().from(installations).where(eq(installations.projectId, id)).limit(1);
-  const isDcr = await projectIsDcr(id);
-  const comboOptions = await loadInstallationComboOptions();
-  const serials = await db
-    .select()
-    .from(panelSerials)
-    .where(eq(panelSerials.projectId, id))
-    .orderBy(asc(panelSerials.sortOrder));
-  const members = await db
-    .select()
-    .from(structureMembers)
-    .where(eq(structureMembers.projectId, id))
-    .orderBy(asc(structureMembers.sortOrder));
-  const [battery] = await db.select().from(batteryBanks).where(eq(batteryBanks.projectId, id)).limit(1);
-  const cells = await db
-    .select()
-    .from(batterySerials)
-    .where(eq(batterySerials.projectId, id))
-    .orderBy(asc(batterySerials.sortOrder));
-
-  const agreementSigned = (
-    await db.select().from(documentsTable).where(and(eq(documentsTable.projectId, id), isNull(documentsTable.deletedAt)))
-  ).some((d) => d.docType === "AGREEMENT_SIGNED");
+  const agreementSigned = docRows.some((d) => d.docType === "AGREEMENT_SIGNED");
 
   const isHybrid = install?.isHybrid ?? false;
 

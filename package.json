@@ -4,7 +4,8 @@
   "private": true,
   "description": "BHIM Energy Solutions — residential rooftop solar CRM for PM Surya Ghar",
   "scripts": {
-    "dev": "node scripts/with-swc-cache.mjs next dev",
+    "dev": "node scripts/with-swc-cache.mjs next dev --turbopack",
+    "dev:webpack": "node scripts/with-swc-cache.mjs next dev",
     "build": "node scripts/with-swc-cache.mjs next build",
     "start": "next start",
     "lint": "next lint",

@@ -55,7 +55,23 @@ export async function buildSnapshot(projectId: string): Promise<ProjectSnapshot>
     install,
     earthing,
     battery,
+    [flagCount],
+    [dcrFlag],
+    docRows,
+    photoRows,
+    serialCount,
+    memberCount,
+    materialCount,
+    [planRow],
+    [loanRow],
+    [subsidyRow],
+    [outstandingRow],
+    [receivedRow],
+    [advanceRow],
   ] = await Promise.all([
+    // Every read below is independent of the others, so they go out as one
+    // batch. The database is a round trip of ~70 ms away; run one after the
+    // other, these two dozen reads were most of a project page's load time.
     db.select().from(applicationDetails).where(eq(applicationDetails.projectId, projectId)).limit(1),
     db.select().from(rooftopDetails).where(eq(rooftopDetails.projectId, projectId)).limit(1),
     db.select().from(identityAadhaar).where(eq(identityAadhaar.projectId, projectId)).limit(1),
@@ -68,6 +84,82 @@ export async function buildSnapshot(projectId: string): Promise<ProjectSnapshot>
     db.select().from(installations).where(eq(installations.projectId, projectId)).limit(1),
     db.select().from(earthingRecords).where(eq(earthingRecords.projectId, projectId)).limit(1),
     db.select().from(batteryBanks).where(eq(batteryBanks.projectId, projectId)).limit(1),
+
+    // Stage 1's flags only. The DCR serial flag is raised at stage 3 and gated there.
+    db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(flags)
+      .where(
+        and(
+          eq(flags.projectId, projectId),
+          sql`${flags.status} in ('OPEN','IN_PROGRESS')`,
+          sql`${flags.type} in ('NAME_MISMATCH','LOAD_ENHANCEMENT')`,
+        ),
+      ),
+    db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(flags)
+      .where(
+        and(
+          eq(flags.projectId, projectId),
+          sql`${flags.status} in ('OPEN','IN_PROGRESS')`,
+          eq(flags.type, "DCR_SERIAL_MISMATCH"),
+        ),
+      ),
+    db
+      .select()
+      .from(documents)
+      .where(and(eq(documents.projectId, projectId), isNull(documents.deletedAt))),
+    db.select().from(photos).where(eq(photos.projectId, projectId)),
+    db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(panelSerials)
+      .where(eq(panelSerials.projectId, projectId)),
+    db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(structureMembers)
+      .where(eq(structureMembers.projectId, projectId)),
+    db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(materialConsumption)
+      .where(eq(materialConsumption.projectId, projectId)),
+
+    // Whether a plan exists, and which mode it is, are workflow facts, not
+    // amounts — the gate needs both and neither reveals a figure. No monetary
+    // column is selected here, which is why this read is not admin-gated.
+    db
+      .select({ mode: paymentPlans.mode, updatedAt: paymentPlans.updatedAt })
+      .from(paymentPlans)
+      .where(eq(paymentPlans.projectId, projectId))
+      .limit(1),
+    // The loan's status only — never its amount — so this stays ungated too.
+    db
+      .select({ status: financeApplications.status })
+      .from(financeApplications)
+      .where(eq(financeApplications.projectId, projectId))
+      .limit(1),
+    db
+      .select({ status: subsidies.status })
+      .from(subsidies)
+      .where(eq(subsidies.projectId, projectId))
+      .limit(1),
+    db
+      .select({
+        total: sql<number>`coalesce(${paymentPlans.totalValue}, 0)::float`,
+      })
+      .from(paymentPlans)
+      .where(eq(paymentPlans.projectId, projectId))
+      .limit(1),
+    db
+      .select({ sum: sql<number>`coalesce(sum(${paymentsReceived.amount}), 0)::float` })
+      .from(paymentsReceived)
+      .where(eq(paymentsReceived.projectId, projectId)),
+    // Money handed to the customer is recoverable, so stage 9 cannot close on
+    // it either: it is owed back on top of the project value.
+    db
+      .select({ sum: sql<number>`coalesce(sum(${customerAdvances.amount}), 0)::float` })
+      .from(customerAdvances)
+      .where(eq(customerAdvances.projectId, projectId)),
   ]);
 
   const a = application[0];
@@ -117,35 +209,7 @@ export async function buildSnapshot(projectId: string): Promise<ProjectSnapshot>
     isSectionComplete(k, sectionValues[k]!),
   ).length;
 
-  // Stage 1's flags only. The DCR serial flag is raised at stage 3 and gated there.
-  const [flagCount] = await db
-    .select({ n: sql<number>`count(*)::int` })
-    .from(flags)
-    .where(
-      and(
-        eq(flags.projectId, projectId),
-        sql`${flags.status} in ('OPEN','IN_PROGRESS')`,
-        sql`${flags.type} in ('NAME_MISMATCH','LOAD_ENHANCEMENT')`,
-      ),
-    );
-  const [dcrFlag] = await db
-    .select({ n: sql<number>`count(*)::int` })
-    .from(flags)
-    .where(
-      and(
-        eq(flags.projectId, projectId),
-        sql`${flags.status} in ('OPEN','IN_PROGRESS')`,
-        eq(flags.type, "DCR_SERIAL_MISMATCH"),
-      ),
-    );
-
-  const docRows = await db
-    .select()
-    .from(documents)
-    .where(and(eq(documents.projectId, projectId), isNull(documents.deletedAt)));
   const has = (type: string) => docRows.some((d) => d.docType === type);
-
-  const photoRows = await db.select().from(photos).where(eq(photos.projectId, projectId));
 
   // Only the portal pack counts. Counting every row was wrong: a bank
   // statement is collected for the loan and the portal never asks for it, so
@@ -156,21 +220,6 @@ export async function buildSnapshot(projectId: string): Promise<ProjectSnapshot>
   const uploadedToPortal = new Set(
     docRows.filter((d) => d.portalUploadedAt !== null && portalTypes.has(d.docType)).map((d) => d.docType),
   ).size;
-
-  const [serialCount, memberCount, materialCount] = await Promise.all([
-    db
-      .select({ n: sql<number>`count(*)::int` })
-      .from(panelSerials)
-      .where(eq(panelSerials.projectId, projectId)),
-    db
-      .select({ n: sql<number>`count(*)::int` })
-      .from(structureMembers)
-      .where(eq(structureMembers.projectId, projectId)),
-    db
-      .select({ n: sql<number>`count(*)::int` })
-      .from(materialConsumption)
-      .where(eq(materialConsumption.projectId, projectId)),
-  ]);
 
   // An installation record counts as recorded once the things every generated
   // document reads from it are present. Partially filled is not recorded —
@@ -193,52 +242,11 @@ export async function buildSnapshot(projectId: string): Promise<ProjectSnapshot>
     photoRows.filter((p) => required.has(p.photoType)).map((p) => p.photoType),
   ).size;
 
-  // Whether a plan exists, and which mode it is, are workflow facts, not
-  // amounts — the gate needs both and neither reveals a figure. No monetary
-  // column is selected here, which is why this read is not admin-gated.
-  const [planRow] = await db
-    .select({ mode: paymentPlans.mode, updatedAt: paymentPlans.updatedAt })
-    .from(paymentPlans)
-    .where(eq(paymentPlans.projectId, projectId))
-    .limit(1);
-
   const paymentMode: PaymentMode | null = planRow?.mode ?? null;
 
-  // The loan's status only — never its amount — so this stays ungated too.
-  const [loanRow] = await db
-    .select({ status: financeApplications.status })
-    .from(financeApplications)
-    .where(eq(financeApplications.projectId, projectId))
-    .limit(1);
   const loanApplied = Boolean(
     loanRow && loanRow.status !== "NOT_APPLIED" && loanRow.status !== "REJECTED",
   );
-
-  const [subsidyRow] = await db
-    .select({ status: subsidies.status })
-    .from(subsidies)
-    .where(eq(subsidies.projectId, projectId))
-    .limit(1);
-
-  const [outstandingRow] = await db
-    .select({
-      total: sql<number>`coalesce(${paymentPlans.totalValue}, 0)::float`,
-    })
-    .from(paymentPlans)
-    .where(eq(paymentPlans.projectId, projectId))
-    .limit(1);
-
-  const [receivedRow] = await db
-    .select({ sum: sql<number>`coalesce(sum(${paymentsReceived.amount}), 0)::float` })
-    .from(paymentsReceived)
-    .where(eq(paymentsReceived.projectId, projectId));
-
-  // Money handed to the customer is recoverable, so stage 9 cannot close on
-  // it either: it is owed back on top of the project value.
-  const [advanceRow] = await db
-    .select({ sum: sql<number>`coalesce(sum(${customerAdvances.amount}), 0)::float` })
-    .from(customerAdvances)
-    .where(eq(customerAdvances.projectId, projectId));
 
   return {
     prospectSectionsComplete,

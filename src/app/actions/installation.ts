@@ -15,7 +15,7 @@ import {
   projects,
   structureMembers,
 } from "@/lib/db/schema";
-import { syncProjectDcr } from "@/lib/dcr/matching";
+import { projectsUsingSerials, syncProjectDcr } from "@/lib/dcr/matching";
 import { installerIdsFor } from "@/lib/projects/crew";
 import { assertCan } from "@/lib/rbac/permissions";
 import { getActor } from "@/lib/session";
@@ -187,6 +187,11 @@ export async function savePanelSerials(
     seen.add(s);
   }
 
+  const previous = await db
+    .select({ serialNo: panelSerials.serialNo })
+    .from(panelSerials)
+    .where(eq(panelSerials.projectId, projectId));
+
   await db.transaction(async (tx) => {
     await tx.delete(panelSerials).where(eq(panelSerials.projectId, projectId));
     if (clean.length) {
@@ -209,6 +214,17 @@ export async function savePanelSerials(
   await syncProjectDcr(projectId);
   revalidatePath(`/projects/${projectId}/flags`);
   revalidatePath(`/projects/${projectId}/stage-7`);
+
+  // Other projects sharing any serial that was added or removed here carry
+  // an "also recorded on another project" result that is now stale — a
+  // serial removed by mistake must clear the other project's flag too.
+  const others = (
+    await projectsUsingSerials([...previous.map((r) => r.serialNo), ...clean])
+  ).filter((id) => id !== projectId);
+  for (const other of others) {
+    await syncProjectDcr(other);
+    revalidatePath(`/projects/${other}`, "layout");
+  }
 
   revalidatePath(`/projects/${projectId}/stage-3`);
   revalidatePath(`/projects/${projectId}`);

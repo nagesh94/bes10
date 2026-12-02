@@ -54,23 +54,38 @@ export default async function Stage1Page({
   const CO_APPLICANT_SECTION = localizeSection(CO_APPLICANT_SECTION_EN, tp);
   const canDeleteDocs = can(actor, "document.delete");
 
-  const [project] = await db.select().from(projects).where(eq(projects.id, id)).limit(1);
-  if (!project) notFound();
-
-  const [contact] = await db.select().from(contacts).where(eq(contacts.id, project.contactId)).limit(1);
-  const [application] = await db.select().from(applicationDetails).where(eq(applicationDetails.projectId, id)).limit(1);
-  const [rooftop] = await db.select().from(rooftopDetails).where(eq(rooftopDetails.projectId, id)).limit(1);
-  const [aadhaar] = await db.select().from(identityAadhaar).where(eq(identityAadhaar.projectId, id)).limit(1);
-  const [pan] = await db.select().from(identityPan).where(eq(identityPan.projectId, id)).limit(1);
-  const [bank] = await db.select().from(bankAccounts).where(eq(bankAccounts.projectId, id)).limit(1);
-  const [bill] = await db.select().from(electricityConnections).where(eq(electricityConnections.projectId, id)).limit(1);
-  const [other] = await db.select().from(otherDetails).where(eq(otherDetails.projectId, id)).limit(1);
-  const [survey] = await db.select().from(siteSurveys).where(eq(siteSurveys.projectId, id)).limit(1);
-  const [coApplicant] = await db.select().from(coApplicants).where(eq(coApplicants.projectId, id)).limit(1);
-  const flagRows = await db.select().from(flagsTable).where(eq(flagsTable.projectId, id));
-  const docRows = await db.select().from(documentsTable).where(and(eq(documentsTable.projectId, id), isNull(documentsTable.deletedAt)));
-
-  const [bankRows, panelCompanyRows, panelTypeRows] = await Promise.all([
+  // One batch rather than fourteen reads in a row: each is a round trip to
+  // the database, and none depends on another. Only the contact waits, since
+  // it is found through the project row.
+  const [
+    [project],
+    [application],
+    [rooftop],
+    [aadhaar],
+    [pan],
+    [bank],
+    [bill],
+    [other],
+    [survey],
+    [coApplicant],
+    flagRows,
+    docRows,
+    bankRows,
+    panelCompanyRows,
+    panelTypeRows,
+  ] = await Promise.all([
+    db.select().from(projects).where(eq(projects.id, id)).limit(1),
+    db.select().from(applicationDetails).where(eq(applicationDetails.projectId, id)).limit(1),
+    db.select().from(rooftopDetails).where(eq(rooftopDetails.projectId, id)).limit(1),
+    db.select().from(identityAadhaar).where(eq(identityAadhaar.projectId, id)).limit(1),
+    db.select().from(identityPan).where(eq(identityPan.projectId, id)).limit(1),
+    db.select().from(bankAccounts).where(eq(bankAccounts.projectId, id)).limit(1),
+    db.select().from(electricityConnections).where(eq(electricityConnections.projectId, id)).limit(1),
+    db.select().from(otherDetails).where(eq(otherDetails.projectId, id)).limit(1),
+    db.select().from(siteSurveys).where(eq(siteSurveys.projectId, id)).limit(1),
+    db.select().from(coApplicants).where(eq(coApplicants.projectId, id)).limit(1),
+    db.select().from(flagsTable).where(eq(flagsTable.projectId, id)),
+    db.select().from(documentsTable).where(and(eq(documentsTable.projectId, id), isNull(documentsTable.deletedAt))),
     db.select({ name: banks.name }).from(banks).where(eq(banks.active, true)).orderBy(asc(banks.name)),
     db
       .select({ name: panelCompanies.name })
@@ -83,6 +98,10 @@ export default async function Stage1Page({
       .where(eq(panelTypes.active, true))
       .orderBy(asc(panelTypes.name)),
   ]);
+  if (!project) notFound();
+
+  const [contact] = await db.select().from(contacts).where(eq(contacts.id, project.contactId)).limit(1);
+
   const comboOptions = {
     banks: bankRows.map((r) => r.name),
     panelCompanies: panelCompanyRows.map((r) => r.name),

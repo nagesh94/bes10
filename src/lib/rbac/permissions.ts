@@ -65,6 +65,9 @@ export type Action =
   | "portal.meter"
   | "portal.upload"
   | "commissioning.write"
+  // After-sales service: cleaning and maintenance visits
+  | "service.read"
+  | "service.write"
   // Money — admin only
   | "money.read"
   | "money.write"
@@ -159,6 +162,12 @@ const MATRIX: Matrix = {
   "portal.meter": { ADMIN: "all", EMPLOYEE: "all" },
   "portal.upload": { ADMIN: "all", EMPLOYEE: "all" },
   "commissioning.write": { ADMIN: "all", EMPLOYEE: "all" },
+
+  // The office books and records service visits. What the customer paid and
+  // what the cleaner was paid are amounts, so those fields stay behind
+  // canSeeMoney in the loader and the action, not behind this.
+  "service.read": { ADMIN: "all", EMPLOYEE: "all" },
+  "service.write": { ADMIN: "all", EMPLOYEE: "all" },
 
   // ── Money. Admin only, with one exception below. ──
   "money.read": { ADMIN: "all" },

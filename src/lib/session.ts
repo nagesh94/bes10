@@ -20,8 +20,17 @@ import type { Actor, Role } from "./rbac/permissions";
  * Cached per request so a page that checks permissions in five places does
  * one session lookup.
  */
+/**
+ * The Better Auth session, once per request.
+ *
+ * `getActor` and `getCurrentUser` both need it, and the app layout asks for
+ * both at once. Cached separately they each did their own lookup — two
+ * round trips to the database on every page for the same row.
+ */
+const getSession = cache(async () => auth.api.getSession({ headers: await headers() }));
+
 export const getActor = cache(async (): Promise<Actor | null> => {
-  const result = await auth.api.getSession({ headers: await headers() });
+  const result = await getSession();
   if (!result?.user) return null;
 
   const [row] = await db
@@ -47,6 +56,6 @@ export const getActor = cache(async (): Promise<Actor | null> => {
 });
 
 export const getCurrentUser = cache(async () => {
-  const result = await auth.api.getSession({ headers: await headers() });
+  const result = await getSession();
   return result?.user ?? null;
 });

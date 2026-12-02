@@ -13,6 +13,7 @@ import {
 } from "@/lib/db/schema";
 import {
   LoadChangeForm,
+  MarkFlagCompleted,
   NameChangeForm,
   WaiveFlag,
 } from "@/components/flags/flag-cards";
@@ -23,7 +24,7 @@ import { documents as documentsTable } from "@/lib/db/schema";
 import { can, hasRole } from "@/lib/rbac/permissions";
 import { StageShell } from "@/components/projects/stage-shell";
 import { getActor } from "@/lib/session";
-import type { DcrFlagDetail } from "@/lib/dcr/matching";
+import { syncProjectDcr, type DcrFlagDetail } from "@/lib/dcr/matching";
 
 const STATUS_CHIP: Record<string, string> = {
   OPEN: "bg-[var(--amber-soft)] text-[var(--amber-text)]",
@@ -43,7 +44,18 @@ export default async function FlagsPage({ params }: { params: Promise<{ id: stri
   const [project] = await db.select().from(projects).where(eq(projects.id, id)).limit(1);
   if (!project) notFound();
 
-  const rows = await db.select().from(flagsTable).where(eq(flagsTable.projectId, id));
+  let rows = await db.select().from(flagsTable).where(eq(flagsTable.projectId, id));
+
+  // The DCR flag stores a snapshot of the last check. Another project's
+  // serials can change after that (a duplicate removed there), so re-check
+  // an open one before showing it — it clears itself if nothing is wrong now.
+  const openDcr = rows.find(
+    (r) => r.type === "DCR_SERIAL_MISMATCH" && (r.status === "OPEN" || r.status === "IN_PROGRESS"),
+  );
+  if (openDcr) {
+    await syncProjectDcr(id);
+    rows = await db.select().from(flagsTable).where(eq(flagsTable.projectId, id));
+  }
   const [application] = await db
     .select()
     .from(applicationDetails)
@@ -227,6 +239,9 @@ export default async function FlagsPage({ params }: { params: Promise<{ id: stri
                 khasraNumber={nameReq?.khasraNumber ?? ""}
               />
 
+              {nameFlag.status === "OPEN" || nameFlag.status === "IN_PROGRESS" ? (
+                <MarkFlagCompleted projectId={id} flagId={nameFlag.id} />
+              ) : null}
               {isAdmin && nameFlag.status !== "WAIVED" ? (
                 <WaiveFlag projectId={id} flagId={nameFlag.id} />
               ) : null}
@@ -286,6 +301,9 @@ export default async function FlagsPage({ params }: { params: Promise<{ id: stri
                 newSanctionedKw={loadReq?.newSanctionedKw ?? ""}
               />
 
+              {loadFlag.status === "OPEN" || loadFlag.status === "IN_PROGRESS" ? (
+                <MarkFlagCompleted projectId={id} flagId={loadFlag.id} />
+              ) : null}
               {isAdmin && loadFlag.status !== "WAIVED" ? (
                 <WaiveFlag projectId={id} flagId={loadFlag.id} />
               ) : null}

@@ -157,3 +157,29 @@ export async function waiveFlag(
   revalidatePath(`/projects/${projectId}/stage-1`);
   return { ok: true };
 }
+
+/**
+ * Marks a flag as done once the DISCOM change has come through. Anyone who
+ * can work flags can do this; it goes in the audit log against their name.
+ */
+export async function resolveFlag(projectId: string, flagId: number): Promise<FlagActionResult> {
+  const actor = await getActor();
+  assertCan(actor, "flag.resolve");
+
+  await db
+    .update(flags)
+    .set({ status: "RESOLVED", resolvedBy: actor.id, resolvedAt: new Date() })
+    .where(eq(flags.id, flagId));
+
+  await db.insert(auditLog).values({
+    actorId: actor.id,
+    action: "flag.resolve",
+    entityType: "flag",
+    entityId: String(flagId),
+    projectId,
+  });
+
+  revalidatePath(`/projects/${projectId}/flags`);
+  revalidatePath(`/projects/${projectId}/stage-1`);
+  return { ok: true };
+}

@@ -13,3 +13,4 @@ export * from "./expenses";
 export * from "./estimates";
 export * from "./dcr";
 export * from "./gst";
+export * from "./service";

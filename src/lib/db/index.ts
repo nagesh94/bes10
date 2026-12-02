@@ -3,6 +3,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import {
   DATABASE_CA_CERT,
+  DATABASE_IDLE_TIMEOUT,
   DATABASE_POOL_MAX,
   DATABASE_SSL,
   DATABASE_URL,
@@ -94,15 +95,19 @@ const sql =
     ssl: sslConfig(),
     ...(isPooled ? { prepare: false } : {}),
     /**
-     * Drop idle connections after a minute.
+     * Drop idle connections after ten minutes (DATABASE_IDLE_TIMEOUT).
      *
-     * Short on purpose. Neon bills compute time and an open connection keeps
-     * the compute awake, so a long-lived Next server holding its pool open
-     * overnight would burn the free allowance doing nothing at all. Closing
-     * promptly lets the branch suspend; the cost is a reconnect and a
-     * wake-up of a few hundred milliseconds on the next query.
+     * This used to be one minute, and that was most of the lag between
+     * pages: anyone who spent more than a minute on a page paid for a fresh
+     * TCP + TLS + auth handshake on their next click — measured at ~650 ms
+     * per connection to Neon in Singapore, and a page opens several at once.
+     *
+     * Neon bills compute time and an open connection keeps the compute
+     * awake, so this is still not "forever": a server left alone closes its
+     * pool after ten quiet minutes and the branch can suspend overnight. The
+     * cost is ten minutes of compute after the last click, not a night.
      */
-    idle_timeout: 60,
+    idle_timeout: DATABASE_IDLE_TIMEOUT,
     /** Recycle connections every half hour, so none goes stale. */
     max_lifetime: 60 * 30,
     /**

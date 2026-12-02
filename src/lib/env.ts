@@ -79,6 +79,13 @@ export const DATABASE_CA_CERT = opt("DATABASE_CA_CERT");
  */
 export const DATABASE_POOL_MAX = Number(opt("DATABASE_POOL_MAX") ?? 10);
 
+/**
+ * Seconds an unused connection stays open. See `lib/db` for the trade-off:
+ * shorter lets Neon suspend sooner, longer keeps clicks from paying for a new
+ * connection (~650 ms to Neon from here) after a minute of reading a page.
+ */
+export const DATABASE_IDLE_TIMEOUT = Number(opt("DATABASE_IDLE_TIMEOUT") ?? 600);
+
 // ── Auth ──────────────────────────────────────────────────────────────────
 
 export const AUTH_SECRET = need("AUTH_SECRET", "bhim-local-development-secret-not-for-production");
