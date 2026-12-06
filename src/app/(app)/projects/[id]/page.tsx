@@ -6,6 +6,7 @@ import { projects } from "@/lib/db/schema";
 import { ConvertPanel } from "@/components/projects/convert-panel";
 import { CrewPanel } from "@/components/projects/crew-panel";
 import { ProjectHeader } from "@/components/projects/project-header";
+import { PortalPanel } from "@/components/projects/portal-panel";
 import { StageGate } from "@/components/projects/stage-gate";
 import { StageStepper } from "@/components/projects/stage-stepper";
 import { ProjectQuotations } from "@/components/quotations/project-quotations";
@@ -86,6 +87,10 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         canSeeDocuments={can(actor, "document.read")}
         canChangeLifecycle={can(actor, "project.write")}
       />
+
+      {/* The 45-day portal deadline sits right under who this is, so a
+          job running late is the first thing seen on the page. */}
+      <PortalPanel projectId={id} canSeeMoney={canSeeMoney(actor.roles)} />
 
       {/* Quotation and crew, side by side and at the top: the two things
           asked about by telephone while the caller waits. */}

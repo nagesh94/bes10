@@ -137,6 +137,8 @@ export default async function Stage1Page({
       pinCode: str(contact?.pinCode),
       nationalPortalId: str(application?.nationalPortalId),
       applicationDate: str(application?.applicationDate),
+      portalSubmittedOn: str(application?.portalSubmittedOn),
+      portalInstallationOn: str(application?.portalInstallationOn),
       regionName: str(application?.regionName),
       circleName: str(application?.circleName),
       divisionName: str(application?.divisionName),

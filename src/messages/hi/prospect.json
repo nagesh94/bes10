@@ -13,6 +13,8 @@
         "address": { "label": "पता" },
         "pinCode": { "label": "पिन कोड", "hint": "6 अंक" },
         "applicationDate": { "label": "आवेदन तिथि" },
+        "portalSubmittedOn": { "label": "पोर्टल पर जमा तिथि", "hint": "पोर्टल की आवेदन जमा तिथि। 45 दिन की इंस्टॉलेशन अवधि यहीं से गिनी जाती है।" },
+        "portalInstallationOn": { "label": "पोर्टल पर इंस्टॉलेशन तिथि", "hint": "जिस दिन इंस्टॉलेशन विवरण पोर्टल पर डाला गया। इससे अवधि रुकती है।" },
         "regionName": { "label": "क्षेत्र", "placeholder": "भोपाल" },
         "circleName": { "label": "सर्कल", "placeholder": "बैतूल सर्कल" },
         "divisionName": { "label": "डिवीज़न", "placeholder": "बैतूल दक्षिण" },

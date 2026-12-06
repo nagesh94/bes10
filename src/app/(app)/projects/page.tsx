@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   applicationDetails,
@@ -22,6 +22,9 @@ import { ListPager } from "@/components/shell/list-controls";
 import { DEFAULT_PER_PAGE, PER_PAGE_OPTIONS } from "@/lib/list/params";
 import { NewLeadDialog } from "@/components/leads/new-lead-dialog";
 import { STAGES } from "@/lib/workflow/stages";
+import { installDeadline, isoDay, portalDay } from "@/lib/portal/deadline";
+import { todayIST } from "@/lib/service/schedule";
+import { DeadlineBadge } from "@/components/projects/deadline-badge";
 import { getTranslations } from "next-intl/server";
 
 /**
@@ -130,6 +133,9 @@ export default async function ProjectsPage({
       // Only ever set on a prospect — a lead has no application row yet, so
       // it lands under "no division" until stage 1 fills it in.
       division: applicationDetails.divisionName,
+      // The two portal dates behind the 45-day installation deadline.
+      portalSubmittedOn: applicationDetails.portalSubmittedOn,
+      portalInstallationOn: applicationDetails.portalInstallationOn,
       // The lender's name and how far the loan has got — never the loan
       // amount, for the same reason as the payment mode above.
       loanBank: financeApplications.bankName,
@@ -142,7 +148,10 @@ export default async function ProjectsPage({
     .leftJoin(paymentPlans, eq(paymentPlans.projectId, projects.id))
     .leftJoin(applicationDetails, eq(applicationDetails.projectId, projects.id))
     .leftJoin(financeApplications, eq(financeApplications.projectId, projects.id))
-    .orderBy(desc(projects.updatedAt))
+    // Newest portal submission first — the order the portal itself lists
+    // them in. A job not yet submitted (a lead, say) has no date and goes
+    // after every one that has, newest activity first among themselves.
+    .orderBy(sql`${applicationDetails.portalSubmittedOn} desc nulls last`, desc(projects.updatedAt))
     .limit(500);
 
   /**
@@ -187,6 +196,10 @@ export default async function ProjectsPage({
     .orderBy(channelPartners.name);
 
   type Row = (typeof rows)[number];
+
+  const today = todayIST();
+  const deadlineOf = (r: Row) =>
+    installDeadline(isoDay(r.portalSubmittedOn), isoDay(r.portalInstallationOn), today);
 
   /**
    * The size to filter and sort on.
@@ -540,7 +553,7 @@ export default async function ProjectsPage({
            reflowing: a row that wraps is a row whose columns stop lining up,
            which is what made the old flex list hard to read. */
         <div className="overflow-x-auto rounded-[var(--radius)] border border-[var(--line)] bg-[var(--surface)]">
-          <table className="w-full min-w-[1040px] border-collapse text-left">
+          <table className="w-full min-w-[1180px] border-collapse text-left">
             <thead>
               <tr className="border-b border-[var(--line)] bg-[var(--surface-2)]">
                 {/* The number is the stage; its name is on the chips above
@@ -554,6 +567,9 @@ export default async function ProjectsPage({
                 </th>
                 <th scope="col" className={`${th} w-36`}>
                   {t("colPhone")}
+                </th>
+                <th scope="col" className={`${th} w-36`}>
+                  {t("colPortal")}
                 </th>
                 <th scope="col" className={`${th} w-40`}>
                   {t("colConsumer")}
@@ -619,6 +635,21 @@ export default async function ProjectsPage({
 
                     <td className={`${td} ref text-[12.5px] text-[var(--muted)]`}>
                       {r.contact.phone}
+                    </td>
+
+                    <td className={`${td} text-[12.5px]`}>
+                      {r.portalSubmittedOn ? (
+                        <>
+                          <span className="ref block whitespace-nowrap text-[var(--ink)]">
+                            {portalDay(r.portalSubmittedOn)}
+                          </span>
+                          <span className="mt-1 block">
+                            <DeadlineBadge deadline={deadlineOf(r)} />
+                          </span>
+                        </>
+                      ) : (
+                        <span className={blank}>{t("notSubmitted")}</span>
+                      )}
                     </td>
 
                     <td className={`${td} ref text-[12.5px] text-[var(--muted)]`}>

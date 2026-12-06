@@ -267,6 +267,13 @@
       "when": 1795965222012,
       "tag": "0037_service_visits",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796564743643,
+      "tag": "0038_portal_applications",
+      "breakpoints": true
     }
   ]
 }

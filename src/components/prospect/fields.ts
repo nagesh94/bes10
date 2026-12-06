@@ -80,6 +80,18 @@ export const SECTIONS: SectionDef[] = [
       { name: "address", label: "Address", type: "text", wide: true },
       { name: "pinCode", label: "PIN code", type: "mono", maxLength: 6, hint: "6 digits" },
       { name: "applicationDate", label: "Application date", type: "date" },
+      {
+        name: "portalSubmittedOn",
+        label: "Submitted on portal",
+        type: "date",
+        hint: "The portal's Application Submitted Date. Starts the 45-day installation clock.",
+      },
+      {
+        name: "portalInstallationOn",
+        label: "Installation on portal",
+        type: "date",
+        hint: "The day the installation details went onto the portal. Stops the clock.",
+      },
       { name: "regionName", label: "Region", type: "text", placeholder: "Bhopal" },
       { name: "circleName", label: "Circle", type: "text", placeholder: "Betul Circle" },
       { name: "divisionName", label: "Division", type: "text", placeholder: "Betul South" },

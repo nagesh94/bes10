@@ -34,6 +34,14 @@
         "applicationDate": {
           "label": "Application date"
         },
+        "portalSubmittedOn": {
+          "label": "Submitted on portal",
+          "hint": "The portal's Application Submitted Date. Starts the 45-day installation clock."
+        },
+        "portalInstallationOn": {
+          "label": "Installation on portal",
+          "hint": "The day the installation details went onto the portal. Stops the clock."
+        },
         "regionName": {
           "label": "Region",
           "placeholder": "Bhopal"

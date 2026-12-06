@@ -124,5 +124,11 @@
   "collectMonthTitle": "Collections by month",
   "collectMonthNote": "Last six months, by how the money came in",
   "discountGiven": "Discount given (quoted minus agreed)",
-  "subsidyTitle": "Subsidy status"
+  "subsidyTitle": "Subsidy status",
+  "deadlines": {
+    "title": "Portal installation deadlines",
+    "blurb": "Jobs whose installation details are not yet on the national portal. 45 days from submission.",
+    "none": "Nothing due — every submitted job has its installation on the portal.",
+    "submitted": "submitted {date}"
+  }
 }

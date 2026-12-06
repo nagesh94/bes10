@@ -104,6 +104,8 @@ export async function saveSection(
             projectId,
             nationalPortalId: nullIfBlank(v.nationalPortalId),
             applicationDate: nullIfBlank(v.applicationDate),
+            portalSubmittedOn: nullIfBlank(v.portalSubmittedOn),
+            portalInstallationOn: nullIfBlank(v.portalInstallationOn),
             regionName: nullIfBlank(v.regionName),
             circleName: nullIfBlank(v.circleName),
             divisionName: nullIfBlank(v.divisionName),
@@ -117,6 +119,8 @@ export async function saveSection(
             set: {
               nationalPortalId: nullIfBlank(v.nationalPortalId),
               applicationDate: nullIfBlank(v.applicationDate),
+              portalSubmittedOn: nullIfBlank(v.portalSubmittedOn),
+              portalInstallationOn: nullIfBlank(v.portalInstallationOn),
               regionName: nullIfBlank(v.regionName),
               circleName: nullIfBlank(v.circleName),
               divisionName: nullIfBlank(v.divisionName),

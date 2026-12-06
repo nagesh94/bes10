@@ -37,6 +37,7 @@ import { Chip, Empty, GrowthChart, Kpi, PanelHead, Ring, StackBar, TrendBars } f
 import { MonthlyBars, type Series } from "@/components/finance/charts";
 import { compact, inr, loadLedger } from "@/lib/finance/ledger";
 import { STAGES } from "@/lib/workflow/stages";
+import { PortalDeadlines } from "@/components/dashboard/portal-deadlines";
 import { can, canSeeMoney, isOnly } from "@/lib/rbac/permissions";
 import { getActor, getCurrentUser } from "@/lib/session";
 
@@ -589,6 +590,9 @@ export default async function DashboardPage() {
           </>
         )}
       </div>
+
+      {/* ── 45-day portal installation deadlines ── */}
+      <PortalDeadlines />
 
       {/* ── Activity and where every job stands ── */}
       <div className="mb-4 grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">

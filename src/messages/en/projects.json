@@ -65,7 +65,9 @@
     "loanAppliedLetter": "Applied · letter uploaded",
     "loanApplied": "Loan applied",
     "markLoanApplied": "Mark loan applied",
-    "loanTickHelp": "Tick if the loan is applied on Jan Samarth but the digital approval letter is not uploaded."
+    "loanTickHelp": "Tick if the loan is applied on Jan Samarth but the digital approval letter is not uploaded.",
+    "colPortal": "Portal",
+    "notSubmitted": "Not submitted"
   },
   "c": {
     "convertTitle": "Convert to prospect",
@@ -129,5 +131,33 @@
     "stageDone": "Stage complete",
     "markAnyway": "Mark complete and record",
     "reopenConfirm": "Untick stage {no}? It will show as open again."
+  },
+  "deadline": {
+    "overdue": "Overdue {days}d",
+    "dueToday": "Due today",
+    "daysLeft": "{days}d left",
+    "done": "On portal",
+    "doneLate": "On portal · {days}d late",
+    "dueOnTitle": "Installation due on portal by {date}"
+  },
+  "portal": {
+    "title": "National portal",
+    "status": "Portal status",
+    "submitted": "Submitted on portal",
+    "installed": "Installation on portal",
+    "notYet": "Not yet",
+    "due": "Due by {date}",
+    "overdueBanner": "Installation details are {days} days overdue on the portal — they were due by {date}.",
+    "dueTodayBanner": "Installation details must go on the portal today ({date}).",
+    "soonBanner": "{days} days left to put the installation details on the portal (due {date}).",
+    "loan": "Loan",
+    "inspection": "Inspection",
+    "subsidy": "Subsidy",
+    "lastImport": "From the portal export of {date}",
+    "noData": "No portal export imported for this project yet.",
+    "disbursed": "{amount} disbursed",
+    "subsidyReceived": "Received {date}",
+    "subsidyVerified": "Verified {date}",
+    "subsidyRedeemed": "Requested {date}"
   }
 }

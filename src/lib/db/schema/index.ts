@@ -14,3 +14,4 @@ export * from "./estimates";
 export * from "./dcr";
 export * from "./gst";
 export * from "./service";
+export * from "./portal";

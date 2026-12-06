@@ -31,6 +31,20 @@ export const applicationDetails = pgTable(
     nationalPortalId: text("national_portal_id"),
     applicationDate: date("application_date"),
     sanctionDate: date("sanction_date"),
+    /**
+     * The day the application was submitted on the national portal — the
+     * portal's own "Application Submitted Date", not the day the office
+     * typed the job in (`application_date`, which is often later). The
+     * 45-day installation deadline counts from here.
+     */
+    portalSubmittedOn: date("portal_submitted_on"),
+    /**
+     * The day the installation details went onto the portal ("Solar Plant
+     * Installation Date"). Set, the 45-day clock stops. Typed in by hand or
+     * filled by the portal import; the roof date itself lives on
+     * `installations.installation_date`, and the two often differ.
+     */
+    portalInstallationOn: date("portal_installation_on"),
 
     // Resolved from master data, but stored per project: a Bhopal job must
     // print Bhopal addressing even after the company opens another branch.

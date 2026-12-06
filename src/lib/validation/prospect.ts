@@ -54,6 +54,8 @@ export const userSectionSchema = z.object({
   pinCode: pinCodeSchema.optional().or(z.literal("")),
   nationalPortalId: optionalText(60),
   applicationDate: dateNotFuture("Application date"),
+  portalSubmittedOn: dateNotFuture("Submitted on portal"),
+  portalInstallationOn: dateNotFuture("Installation on portal"),
   regionName: optionalText(80),
   circleName: optionalText(80),
   divisionName: optionalText(80),
