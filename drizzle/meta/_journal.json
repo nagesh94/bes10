@@ -274,6 +274,13 @@
       "when": 1796564743643,
       "tag": "0038_portal_applications",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796566685497,
+      "tag": "0039_portal_detail_fields",
+      "breakpoints": true
     }
   ]
 }

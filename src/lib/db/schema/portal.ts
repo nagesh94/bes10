@@ -3,6 +3,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   numeric,
   pgTable,
   text,
@@ -10,6 +11,13 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { projects } from "./core";
+
+export type PortalEquipmentJson = {
+  make: string | null;
+  rating: number | null;
+  quantity: number | null;
+  serials: string[];
+};
 
 /**
  * What the PM Surya Ghar national portal says about an application.
@@ -113,6 +121,50 @@ export const portalApplications = pgTable(
     lastCommentOn: date("last_comment_on"),
 
     importedAt: timestamp("imported_at").notNull().defaultNow(),
+
+    /* ── From the per-application details page (pasted in) ──────────────
+       Only that page has these; the CSV import never touches them. The
+       consumer's bank account is not kept here — it goes to
+       `bank_accounts`, the one place the app already guards it. */
+    mobile: text("mobile"),
+    gender: text("gender"),
+    pincode: text("pincode"),
+    locationType: text("location_type"),
+    ulbName: text("ulb_name"),
+    scStStatus: text("sc_st_status"),
+    dcrCategory: text("dcr_category"),
+    giveUpSubsidy: boolean("give_up_subsidy"),
+    bankAccountType: text("bank_account_type"),
+    bankRemarks: text("bank_remarks"),
+    totalCost: numeric("total_cost", { precision: 14, scale: 2 }),
+    latitude: numeric("latitude", { precision: 10, scale: 7 }),
+    longitude: numeric("longitude", { precision: 10, scale: 7 }),
+    netEligibleCapacityKw: numeric("net_eligible_capacity_kw", { precision: 8, scale: 3 }),
+    loanApplicationNo: text("loan_application_no"),
+    loanSanctionAmount: numeric("loan_sanction_amount", { precision: 14, scale: 2 }),
+    loanProcessingFees: numeric("loan_processing_fees", { precision: 14, scale: 2 }),
+    feasibilityStatus: text("feasibility_status"),
+    feasibilityPerson: text("feasibility_person"),
+    feasibilityApprovedKw: numeric("feasibility_approved_kw", { precision: 8, scale: 3 }),
+    /** The page's "Installation Date" — can differ from the CSV's `installed_on`. */
+    detailInstalledOn: date("detail_installed_on"),
+    solarConnectionType: text("solar_connection_type"),
+    totalInverterKva: numeric("total_inverter_kva", { precision: 8, scale: 3 }),
+    authorisedPartner: boolean("authorised_partner"),
+    /** [{ make, rating, quantity, serials[] }] — one per row of the page's table. */
+    inverters: jsonb("inverters").$type<PortalEquipmentJson[]>(),
+    modules: jsonb("modules").$type<PortalEquipmentJson[]>(),
+    inspectorName: text("inspector_name"),
+    inspectorDesignation: text("inspector_designation"),
+    inspectionOption: text("inspection_option"),
+    inspectionRemarks: text("inspection_remarks"),
+    netMeterOn: date("net_meter_on"),
+    inspectionChecklist: jsonb("inspection_checklist").$type<Array<{ item: string; answer: string }>>(),
+    subsidyStatus: text("subsidy_status"),
+    claimSubmittedOn: date("claim_submitted_on"),
+    pfmsStatus: text("pfms_status"),
+    claimResubmittedOn: date("claim_resubmitted_on"),
+    detailImportedAt: timestamp("detail_imported_at"),
   },
   (t) => [
     uniqueIndex("portal_applications_number_idx").on(t.applicationNumber),

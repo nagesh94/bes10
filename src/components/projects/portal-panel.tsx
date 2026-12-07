@@ -6,6 +6,7 @@ import { installDeadline, isoDay, portalDay } from "@/lib/portal/deadline";
 import { todayIST } from "@/lib/service/schedule";
 import { inr } from "@/lib/quotations/content";
 import { DeadlineBadge } from "./deadline-badge";
+import { PortalPasteDialog } from "./portal-paste-dialog";
 
 /**
  * What the national portal says, on the project overview.
@@ -15,7 +16,16 @@ import { DeadlineBadge } from "./deadline-badge";
  * subsidy — read from the last vendor-export import, so it is only as fresh
  * as that file, which the footer says.
  */
-export async function PortalPanel({ projectId, canSeeMoney }: { projectId: string; canSeeMoney: boolean }) {
+export async function PortalPanel({
+  projectId,
+  canSeeMoney,
+  canPaste,
+}: {
+  projectId: string;
+  canSeeMoney: boolean;
+  /** Pasting the portal page writes stage-1 fields, so it needs prospect.write. */
+  canPaste: boolean;
+}) {
   const [t, [app], [portal]] = await Promise.all([
     getTranslations("projects.portal"),
     db
@@ -31,7 +41,16 @@ export async function PortalPanel({ projectId, canSeeMoney }: { projectId: strin
 
   const submitted = isoDay(app?.submitted);
   const installed = isoDay(app?.installed);
-  if (!submitted && !portal) return null;
+  if (!submitted && !portal) {
+    // Nothing from the portal yet. Still offer the paste, which is how a
+    // project gets its portal details in the first place.
+    return canPaste ? (
+      <section className="mt-3.5 flex flex-wrap items-center gap-3 rounded-[var(--radius)] border border-dashed border-[var(--line)] bg-[var(--surface-2)] px-5 py-3">
+        <p className="flex-1 text-[13px] text-[var(--muted)]">{t("noData")}</p>
+        <PortalPasteDialog projectId={projectId} compact />
+      </section>
+    ) : null;
+  }
 
   const deadline = installDeadline(submitted, installed, todayIST());
 
@@ -73,6 +92,7 @@ export async function PortalPanel({ projectId, canSeeMoney }: { projectId: strin
     <section className="mt-3.5 rounded-[var(--radius)] border border-[var(--line)] bg-[var(--surface)] px-5 py-4">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <h2 className="flex-1 text-[12px] font-bold tracking-[0.06em] text-[var(--muted)] uppercase">{t("title")}</h2>
+        {canPaste ? <PortalPasteDialog projectId={projectId} compact /> : null}
         {portal?.currentStatus ? (
           <span className="rounded-full bg-[var(--navy-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--link)]">
             {portal.currentStatus}
@@ -134,7 +154,10 @@ export async function PortalPanel({ projectId, canSeeMoney }: { projectId: strin
       </div>
 
       {portal ? (
-        <p className="mt-3 text-[11.5px] text-[var(--muted-soft)]">{t("lastImport", { date: portalDay(portal.importedAt) })}</p>
+        <p className="mt-3 text-[11.5px] text-[var(--muted-soft)]">
+          {t("lastImport", { date: portalDay(portal.importedAt) })}
+          {portal.detailImportedAt ? ` · ${t("lastPaste", { date: portalDay(portal.detailImportedAt) })}` : ""}
+        </p>
       ) : null}
     </section>
   );

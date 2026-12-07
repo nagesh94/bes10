@@ -21,6 +21,7 @@ import { LoanAppliedToggle } from "@/components/projects/loan-applied-toggle";
 import { ListPager } from "@/components/shell/list-controls";
 import { DEFAULT_PER_PAGE, PER_PAGE_OPTIONS } from "@/lib/list/params";
 import { NewLeadDialog } from "@/components/leads/new-lead-dialog";
+import { PortalPasteDialog } from "@/components/projects/portal-paste-dialog";
 import { STAGES } from "@/lib/workflow/stages";
 import { installDeadline, isoDay, portalDay } from "@/lib/portal/deadline";
 import { todayIST } from "@/lib/service/schedule";
@@ -400,6 +401,8 @@ export default async function ProjectsPage({
         {/* A project starts life as a lead row, so this is the lead form —
             adding one here saves the detour through /leads for an office
             that works out of this list. */}
+        {/* Paste a customer's portal page; its application number picks the row. */}
+        {can(actor, "prospect.write") ? <PortalPasteDialog /> : null}
         <NewLeadDialog
           partners={partners}
           label={t("addProject")}

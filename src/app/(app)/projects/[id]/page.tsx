@@ -90,7 +90,11 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
 
       {/* The 45-day portal deadline sits right under who this is, so a
           job running late is the first thing seen on the page. */}
-      <PortalPanel projectId={id} canSeeMoney={canSeeMoney(actor.roles)} />
+      <PortalPanel
+        projectId={id}
+        canSeeMoney={canSeeMoney(actor.roles)}
+        canPaste={can(actor, "prospect.write")}
+      />
 
       {/* Quotation and crew, side by side and at the top: the two things
           asked about by telephone while the caller waits. */}

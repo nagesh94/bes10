@@ -219,8 +219,15 @@ try {
       };
 
       // 1. Snapshot
-      await tx`delete from portal_applications where project_id = ${pid}`;
-      await tx`insert into portal_applications ${tx({ project_id: pid, ...p })}`;
+      // Upsert only the CSV's own columns: the details-page fields on the
+      // same row (pasted in per customer) must survive a fresh CSV import.
+      const snap = { project_id: pid, ...p, imported_at: new Date() };
+      const cols = Object.keys(snap).filter((k) => k !== "project_id");
+      await tx`insert into portal_applications ${tx(snap)}
+               on conflict (project_id) do update set ${tx(
+                 Object.fromEntries(cols.map((c) => [c, snap[c]])),
+                 ...cols,
+               )}`;
 
       // 2. Deadline dates
       await note("portal dates", tx`
