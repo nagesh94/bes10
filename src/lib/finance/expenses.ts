@@ -1,6 +1,7 @@
-import { asc, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { contacts, expenseCategories, expenses, projects, user } from "@/lib/db/schema";
+import { notDeleted } from "@/lib/projects/live";
 import { assertCan } from "@/lib/rbac/permissions";
 import { getActor } from "@/lib/session";
 
@@ -60,7 +61,8 @@ export async function loadExpenses(): Promise<ExpenseRow[]> {
     .innerJoin(expenseCategories, eq(expenseCategories.id, expenses.categoryId))
     .leftJoin(projects, eq(projects.id, expenses.projectId))
     .leftJoin(contacts, eq(contacts.id, projects.contactId))
-    .where(isNull(expenses.deletedAt))
+    // Overhead belongs to no project and passes; a deleted customer's does not.
+    .where(and(isNull(expenses.deletedAt), notDeleted()))
     .orderBy(desc(expenses.spentOn), desc(expenses.recordedAt));
 
   return rows.map(({ firstName, lastName, amount, s3Key, ...r }) => ({
@@ -114,6 +116,7 @@ export async function loadExpenseFormOptions() {
       })
       .from(projects)
       .innerJoin(contacts, eq(contacts.id, projects.contactId))
+      .where(notDeleted())
       .orderBy(desc(projects.code)),
     db
       .select({ id: user.id, name: user.name })

@@ -1,6 +1,7 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, or } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { agreements, dcrCertificates, documents, expenses, gstBills, photos, projects, quotations } from "@/lib/db/schema";
+import { inLiveProject } from "@/lib/projects/live";
 import { installerIdsFor } from "@/lib/projects/crew";
 import { can } from "@/lib/rbac/permissions";
 import { getActor } from "@/lib/session";
@@ -56,7 +57,11 @@ function nameFromKey(key: string): string {
 
 async function resolveDocument(id: string, variant: FileVariant): Promise<Resolved> {
   const actor = await getActor();
-  const [doc] = await db.select().from(documents).where(eq(documents.id, id)).limit(1);
+  const [doc] = await db
+    .select()
+    .from(documents)
+    .where(and(eq(documents.id, id), inLiveProject(documents.projectId)))
+    .limit(1);
   if (!doc || doc.deletedAt) return NOT_FOUND;
   if (!can(actor, "document.read")) return NOT_ALLOWED;
 
@@ -86,7 +91,7 @@ async function resolvePhoto(id: string, variant: FileVariant): Promise<Resolved>
     .from(projects)
     .where(eq(projects.id, row.projectId))
     .limit(1);
-  if (!project) return NOT_FOUND;
+  if (!project || project.deletedAt) return NOT_FOUND;
 
   const allowed = can(actor, "project.read", {
     assignedEmployeeId: project.assignedEmployeeId ?? null,
@@ -106,7 +111,7 @@ async function resolveQuotation(id: string): Promise<Resolved> {
   const [row] = await db
     .select({ s3Key: quotations.s3Key, fileName: quotations.fileName })
     .from(quotations)
-    .where(and(eq(quotations.id, id), isNull(quotations.deletedAt)))
+    .where(and(eq(quotations.id, id), isNull(quotations.deletedAt), or(isNull(quotations.projectId), inLiveProject(quotations.projectId))))
     .limit(1);
 
   if (!row?.s3Key) return NOT_FOUND;
@@ -120,7 +125,7 @@ async function resolveAgreement(id: string): Promise<Resolved> {
   const [row] = await db
     .select({ s3Key: agreements.s3Key, fileName: agreements.fileName })
     .from(agreements)
-    .where(and(eq(agreements.id, id), isNull(agreements.deletedAt)))
+    .where(and(eq(agreements.id, id), isNull(agreements.deletedAt), or(isNull(agreements.projectId), inLiveProject(agreements.projectId))))
     .limit(1);
 
   if (!row?.s3Key) return NOT_FOUND;

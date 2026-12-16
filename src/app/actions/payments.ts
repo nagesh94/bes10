@@ -433,3 +433,68 @@ export async function getMoneyView(projectId: string) {
     outstanding: Math.max(totalValue + totalGiven - totalReceived, 0),
   };
 }
+
+/**
+ * Taking back a payment recorded by mistake.
+ *
+ * The row goes, so every total stops counting it at once; what it was is kept
+ * in the audit log, the only place a deleted amount can still be traced.
+ */
+export async function deletePayment(id: string): Promise<MoneyResult> {
+  const actor = await getActor();
+  assertCan(actor, "money.write");
+
+  const [row] = await db.select().from(paymentsReceived).where(eq(paymentsReceived.id, id)).limit(1);
+  if (!row) return { ok: false, error: "That payment is already gone." };
+
+  await db.delete(paymentsReceived).where(eq(paymentsReceived.id, id));
+  await db.insert(auditLog).values({
+    actorId: actor.id,
+    action: "payment.received.delete",
+    entityType: "payment",
+    entityId: row.id,
+    projectId: row.projectId,
+    before: {
+      amount: Number(row.amount),
+      mode: row.mode,
+      receivedOn: row.receivedOn,
+      referenceNo: row.referenceNo,
+      milestoneId: row.milestoneId,
+    },
+  });
+
+  revalidatePath(`/projects/${row.projectId}/payments`);
+  revalidatePath(`/projects/${row.projectId}`);
+  revalidatePath("/finance", "layout");
+  return { ok: true };
+}
+
+/** Taking back money recorded as given to the customer. Audited the same way. */
+export async function deleteCustomerAdvance(id: string): Promise<MoneyResult> {
+  const actor = await getActor();
+  assertCan(actor, "money.write");
+
+  const [row] = await db.select().from(customerAdvances).where(eq(customerAdvances.id, id)).limit(1);
+  if (!row) return { ok: false, error: "That entry is already gone." };
+
+  await db.delete(customerAdvances).where(eq(customerAdvances.id, id));
+  await db.insert(auditLog).values({
+    actorId: actor.id,
+    action: "payment.advance.delete",
+    entityType: "customer_advance",
+    entityId: row.id,
+    projectId: row.projectId,
+    before: {
+      amount: Number(row.amount),
+      mode: row.mode,
+      paidOn: row.paidOn,
+      referenceNo: row.referenceNo,
+      note: row.note,
+    },
+  });
+
+  revalidatePath(`/projects/${row.projectId}/payments`);
+  revalidatePath(`/projects/${row.projectId}`);
+  revalidatePath("/finance", "layout");
+  return { ok: true };
+}

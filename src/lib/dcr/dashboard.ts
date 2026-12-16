@@ -10,6 +10,7 @@ import {
   projects,
   suppliers,
 } from "@/lib/db/schema";
+import { inLiveProject, isWorking } from "@/lib/projects/live";
 import { computeStats, type CertRow, type SerialRow } from "./dashboard-math";
 import type { DcrFlagDetail } from "./matching";
 
@@ -96,7 +97,7 @@ export async function loadDashboard(f: DashboardFilters, today: string) {
       .from(flags)
       .innerJoin(projects, eq(flags.projectId, projects.id))
       .leftJoin(contacts, eq(projects.contactId, contacts.id))
-      .where(and(eq(flags.type, "DCR_SERIAL_MISMATCH"), sql`${flags.status} in ('OPEN','IN_PROGRESS')`))
+      .where(and(eq(flags.type, "DCR_SERIAL_MISMATCH"), sql`${flags.status} in ('OPEN','IN_PROGRESS')`, isWorking()))
       .orderBy(desc(flags.detectedAt)),
   ]);
 
@@ -111,7 +112,7 @@ export async function loadDashboard(f: DashboardFilters, today: string) {
           installationDate: installations.installationDate,
         })
         .from(dcrSerials)
-        .leftJoin(panelSerials, eq(normalisedPanelSerial, dcrSerials.serialNo))
+        .leftJoin(panelSerials, and(eq(normalisedPanelSerial, dcrSerials.serialNo), inLiveProject(panelSerials.projectId)))
         .leftJoin(installations, eq(installations.projectId, panelSerials.projectId))
         .where(inArray(dcrSerials.certificateId, ids))
     : [];

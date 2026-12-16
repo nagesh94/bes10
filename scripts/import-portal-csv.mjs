@@ -198,7 +198,7 @@ try {
     const projectsByAppNo = new Map(
       (
         await tx`select upper(trim(ad.national_portal_id)) app, p.id, p.code, p.contact_id
-                 from application_details ad join projects p on p.id = ad.project_id
+                 from application_details ad join projects p on p.id = ad.project_id and p.deleted_at is null
                  where ad.national_portal_id is not null`
       ).map((r) => [r.app, r]),
     );

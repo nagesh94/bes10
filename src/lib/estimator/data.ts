@@ -1,6 +1,7 @@
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { contacts, costRates, estimates, projects } from "@/lib/db/schema";
+import { notDeleted } from "@/lib/projects/live";
 import { assertCan } from "@/lib/rbac/permissions";
 import { getActor } from "@/lib/session";
 import {
@@ -47,7 +48,7 @@ export async function listEstimates() {
     })
     .from(estimates)
     .leftJoin(projects, eq(projects.id, estimates.projectId))
-    .where(isNull(estimates.deletedAt))
+    .where(and(isNull(estimates.deletedAt), notDeleted()))
     .orderBy(desc(estimates.updatedAt));
 }
 
@@ -67,6 +68,7 @@ export async function loadProjectOptions() {
     .select({ id: projects.id, code: projects.code, firstName: contacts.firstName, lastName: contacts.lastName, phone: contacts.phone })
     .from(projects)
     .innerJoin(contacts, eq(contacts.id, projects.contactId))
+    .where(notDeleted())
     .orderBy(desc(projects.code));
   return rows.map((p) => ({
     id: p.id,

@@ -86,6 +86,8 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         canSeeMoney={canSeeMoney(actor.roles)}
         canSeeDocuments={can(actor, "document.read")}
         canChangeLifecycle={can(actor, "project.write")}
+        canArchive={can(actor, "project.archive")}
+        canDelete={can(actor, "project.delete")}
       />
 
       {/* The 45-day portal deadline sits right under who this is, so a

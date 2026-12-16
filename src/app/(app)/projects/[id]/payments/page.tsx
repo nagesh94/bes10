@@ -16,6 +16,7 @@ import { loadLenderOptions } from "@/lib/finance/lender-options";
 import { loadExpenseFormOptions, loadExpenses } from "@/lib/finance/expenses";
 import { loadCostSheet } from "@/lib/finance/cost-sheet";
 import { AddExpenseDialog } from "@/components/finance/expense-form";
+import { DeleteMoneyRecord } from "@/components/finance/delete-money-record";
 import Link from "next/link";
 import { LENDER_KIND_LABEL } from "@/lib/finance/lender-kinds";
 import { RECEIVED_MODE_LABELS, TRIGGER_SHORT, type ReceivedMode } from "@/lib/payments/schedule";
@@ -53,6 +54,7 @@ export default async function PaymentsPage({ params }: { params: Promise<{ id: s
   // never reaches the query at all.
   if (!actor || !canSeeMoney(actor.roles)) notFound();
   const canDeleteDocs = can(actor, "document.delete");
+  const canWriteMoney = can(actor, "money.write");
 
   const [row] = await db
     .select({ project: projects, contact: contacts })
@@ -237,6 +239,9 @@ export default async function PaymentsPage({ params }: { params: Promise<{ id: s
                   </span>
                   <span className="ref text-[12.5px] text-[var(--muted)]">{r.referenceNo ?? "—"}</span>
                   <span className="ref text-[12.5px] text-[var(--muted)]">{r.receivedOn}</span>
+                  {canWriteMoney ? (
+                    <DeleteMoneyRecord kind="payment" id={r.id} amount={inr(Number(r.amount))} date={r.receivedOn} />
+                  ) : null}
                 </div>
               ))}
             </section>
@@ -258,6 +263,9 @@ export default async function PaymentsPage({ params }: { params: Promise<{ id: s
                   </span>
                   <span className="ref text-[12.5px] text-[var(--muted)]">{a.referenceNo ?? "—"}</span>
                   <span className="ref text-[12.5px] text-[var(--muted)]">{a.paidOn}</span>
+                  {canWriteMoney ? (
+                    <DeleteMoneyRecord kind="advance" id={a.id} amount={inr(Number(a.amount))} date={a.paidOn} />
+                  ) : null}
                 </div>
               ))}
             </section>

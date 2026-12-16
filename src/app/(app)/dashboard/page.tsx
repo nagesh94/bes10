@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { getTranslations } from "next-intl/server";
 import {
   AlertTriangle,
@@ -32,6 +32,7 @@ import {
   subsidies,
   user,
 } from "@/lib/db/schema";
+import { inLiveProject, inWorkingProject, isWorking, notDeleted } from "@/lib/projects/live";
 import { BarRow, Line, Panel, n, seriesColor } from "@/components/dashboard/fleet";
 import { Chip, Empty, GrowthChart, Kpi, PanelHead, Ring, StackBar, TrendBars } from "@/components/dashboard/ops";
 import { MonthlyBars, type Series } from "@/components/finance/charts";
@@ -153,9 +154,11 @@ export default async function DashboardPage() {
         leadSource: projects.leadSource,
         createdAt: projects.createdAt,
         closedAt: projects.closedAt,
+        archivedAt: projects.archivedAt,
       })
       .from(projects)
-      .innerJoin(contacts, eq(contacts.id, projects.contactId)),
+      .innerJoin(contacts, eq(contacts.id, projects.contactId))
+      .where(notDeleted()),
     db
       .select({
         id: flagsTable.id,
@@ -170,11 +173,12 @@ export default async function DashboardPage() {
       .from(flagsTable)
       .innerJoin(projects, eq(projects.id, flagsTable.projectId))
       .innerJoin(contacts, eq(contacts.id, projects.contactId))
-      .where(inArray(flagsTable.status, ["OPEN", "IN_PROGRESS"]))
+      .where(and(inArray(flagsTable.status, ["OPEN", "IN_PROGRESS"]), isWorking()))
       .orderBy(flagsTable.detectedAt),
     db
       .select({ status: flagsTable.status, c: sql<number>`count(*)::int` })
       .from(flagsTable)
+      .where(inLiveProject(flagsTable.projectId))
       .groupBy(flagsTable.status),
     db
       .select({
@@ -188,8 +192,9 @@ export default async function DashboardPage() {
         inverterCount: installations.inverterCount,
         isHybrid: installations.isHybrid,
       })
-      .from(installations),
-    db.select({ c: sql<number>`count(*)::int` }).from(batteryBanks),
+      .from(installations)
+      .where(inLiveProject(installations.projectId)),
+    db.select({ c: sql<number>`count(*)::int` }).from(batteryBanks).where(inLiveProject(batteryBanks.projectId)),
     db
       .select({
         id: stageHistory.id,
@@ -207,6 +212,7 @@ export default async function DashboardPage() {
       .innerJoin(projects, eq(projects.id, stageHistory.projectId))
       .innerJoin(contacts, eq(contacts.id, projects.contactId))
       .leftJoin(user, eq(user.id, stageHistory.actorId))
+      .where(notDeleted())
       .orderBy(desc(stageHistory.at))
       .limit(10),
     showMoney ? loadLedger() : Promise.resolve(null),
@@ -217,17 +223,24 @@ export default async function DashboardPage() {
         detectedAt: flagsTable.detectedAt,
         resolvedAt: flagsTable.resolvedAt,
       })
-      .from(flagsTable),
+      .from(flagsTable)
+      .where(inLiveProject(flagsTable.projectId)),
     db
       .select({ projectId: stageHistory.projectId, toStage: stageHistory.toStage, at: stageHistory.at })
       .from(stageHistory)
+      .where(inLiveProject(stageHistory.projectId))
       .orderBy(stageHistory.projectId, stageHistory.at),
     // Loan status and payment mode are workflow facts, not amounts — the
     // projects list already shows both to executives.
-    db.select({ status: financeApplications.status }).from(financeApplications),
-    db.select({ mode: paymentPlans.mode }).from(paymentPlans),
+    db
+      .select({ status: financeApplications.status })
+      .from(financeApplications)
+      .where(inWorkingProject(financeApplications.projectId)),
+    db.select({ mode: paymentPlans.mode }).from(paymentPlans).where(inWorkingProject(paymentPlans.projectId)),
     // The subsidy lives with the money: admins only.
-    showMoney ? db.select({ status: subsidies.status }).from(subsidies) : Promise.resolve([]),
+    showMoney
+      ? db.select({ status: subsidies.status }).from(subsidies).where(inLiveProject(subsidies.projectId))
+      : Promise.resolve([]),
   ]);
 
   const now = Date.now();
@@ -247,8 +260,10 @@ export default async function DashboardPage() {
 
   // ── Projects ───────────────────────────────────────────────────────────
   const lost = (r: (typeof projectRows)[number]) => r.lifecycle === "LEAD" && r.leadStatus === "LOST";
-  const active = projectRows.filter((r) => !r.closedAt && !lost(r));
-  const leads = projectRows.filter((r) => r.lifecycle === "LEAD");
+  // Archived jobs are off the working figures, but stay in the history ones
+  // below (closed, converted, new this month) — that work still happened.
+  const active = projectRows.filter((r) => !r.closedAt && !r.archivedAt && !lost(r));
+  const leads = projectRows.filter((r) => r.lifecycle === "LEAD" && !r.archivedAt);
   const openLeads = leads.filter((r) => r.leadStatus !== "LOST");
   const inPipeline = active.filter((r) => r.lifecycle !== "LEAD");
   const closed = projectRows.filter((r) => r.closedAt);

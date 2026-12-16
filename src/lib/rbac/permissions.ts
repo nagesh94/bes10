@@ -36,6 +36,8 @@ export type Action =
   | "project.read"
   | "project.write"
   | "project.assign"
+  | "project.archive"
+  | "project.delete"
   // Stage 1
   | "prospect.write"
   | "flag.resolve"
@@ -102,6 +104,11 @@ const MATRIX: Matrix = {
   "project.read": { ADMIN: "all", EMPLOYEE: "all", INSTALLER: "assigned", PARTNER: "own" },
   "project.write": { ADMIN: "all", EMPLOYEE: "all" },
   "project.assign": { ADMIN: "all", EMPLOYEE: "all" },
+  // Archiving tidies a list and anyone who works the list may do it. Deleting
+  // takes a customer out of every page and every total, so it is admin only —
+  // as is bringing one back.
+  "project.archive": { ADMIN: "all", EMPLOYEE: "all" },
+  "project.delete": { ADMIN: "all" },
 
   "prospect.write": { ADMIN: "all", EMPLOYEE: "all" },
   "flag.resolve": { ADMIN: "all", EMPLOYEE: "all" },

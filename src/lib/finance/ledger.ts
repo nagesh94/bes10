@@ -11,6 +11,7 @@ import {
   projects,
   quotations,
 } from "@/lib/db/schema";
+import { inLiveProject, notDeleted } from "@/lib/projects/live";
 import { DEFAULT_PER_PAGE, PER_PAGE_OPTIONS } from "@/lib/list/params";
 import { LENDER_KINDS, type LenderKind } from "./lender-kinds";
 import { assertCan } from "@/lib/rbac/permissions";
@@ -132,7 +133,8 @@ export async function loadLedger() {
         })
         .from(paymentPlans)
         .innerJoin(projects, eq(projects.id, paymentPlans.projectId))
-        .innerJoin(contacts, eq(contacts.id, projects.contactId)),
+        .innerJoin(contacts, eq(contacts.id, projects.contactId))
+        .where(notDeleted()),
       db
         .select({
           id: paymentsReceived.id,
@@ -142,8 +144,9 @@ export async function loadLedger() {
           receivedOn: paymentsReceived.receivedOn,
           referenceNo: paymentsReceived.referenceNo,
         })
-        .from(paymentsReceived),
-      db.select().from(customerAdvances),
+        .from(paymentsReceived)
+        .where(inLiveProject(paymentsReceived.projectId)),
+      db.select().from(customerAdvances).where(inLiveProject(customerAdvances.projectId)),
       db
         .select({
           projectId: financeApplications.projectId,

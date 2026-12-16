@@ -281,6 +281,13 @@
       "when": 1796566685497,
       "tag": "0039_portal_detail_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797434424255,
+      "tag": "0040_project_archive_delete",
+      "breakpoints": true
     }
   ]
 }

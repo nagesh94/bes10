@@ -42,6 +42,10 @@ const KNOWN: Record<string, { title: string; tag: string; kind: AuditKind }> = {
   "portal.upload.unmark": { title: "Portal upload mark removed", tag: "Update", kind: "edit" },
   "lead.create": { title: "Lead created", tag: "Update", kind: "edit" },
   "lead.convert": { title: "Lead converted to a prospect", tag: "Update", kind: "ok" },
+  "project.archive": { title: "Customer archived", tag: "Update", kind: "edit" },
+  "project.unarchive": { title: "Customer taken out of the archive", tag: "Update", kind: "edit" },
+  "project.delete": { title: "Customer deleted", tag: "Delete", kind: "override" },
+  "project.restore": { title: "Deleted customer restored", tag: "Update", kind: "ok" },
   "payment.plan.save": { title: "Payment plan saved", tag: "Update", kind: "edit" },
   "payment.advance.given": {
     title: "Money given to the customer",

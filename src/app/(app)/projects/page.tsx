@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   applicationDetails,
@@ -16,6 +16,8 @@ import {
 } from "@/lib/db/schema";
 import { can } from "@/lib/rbac/permissions";
 import { getActor } from "@/lib/session";
+import { isWorking, notDeleted } from "@/lib/projects/live";
+import { RestoreButton } from "@/components/projects/project-actions";
 import { FlagsChip } from "@/components/projects/flags-chip";
 import { LoanAppliedToggle } from "@/components/projects/loan-applied-toggle";
 import { ListPager } from "@/components/shell/list-controls";
@@ -63,6 +65,8 @@ type Filters = {
   place?: string;
   pay?: string;
   loan?: string;
+  /** Which shelf: the working list, the archive, or the deleted. */
+  view?: string;
   page?: string;
   per?: string;
 };
@@ -72,12 +76,13 @@ export default async function ProjectsPage({
 }: {
   searchParams: Promise<Filters>;
 }) {
-  const [actor, t, tl, te, ts] = await Promise.all([
+  const [actor, t, tl, te, ts, tr] = await Promise.all([
     getActor(),
     getTranslations("projects.list"),
     getTranslations("labels"),
     getTranslations("enums"),
     getTranslations(),
+    getTranslations("projects.removal"),
   ]);
   const STAGE_TITLES = Object.fromEntries(STAGES.map((s) => [s.key, tl(`stageTitles.${s.key}`)])) as Record<string, string>;
   const bandLabel = (key: string) => t(`kwBands.${key}`);
@@ -94,6 +99,17 @@ export default async function ProjectsPage({
   const canSeeFlags = can(actor, "flag.resolve");
 
   const raw = await searchParams;
+
+  // Archived customers open for the office; deleted ones only for whoever
+  // could bring them back.
+  const canDelete = can(actor, "project.delete");
+  const view = raw.view === "archived" || (raw.view === "deleted" && canDelete) ? raw.view : "active";
+  const inView =
+    view === "archived"
+      ? and(isNotNull(projects.archivedAt), notDeleted())
+      : view === "deleted"
+        ? isNotNull(projects.deletedAt)
+        : isWorking();
 
   // Every one of these arrives in a URL anyone can type, so an unknown value
   // falls back to "no filter" rather than being carried into the summary line
@@ -121,7 +137,15 @@ export default async function ProjectsPage({
   const pageRaw = Number(raw.page);
   const requestedPage = Number.isFinite(pageRaw) && pageRaw >= 1 ? Math.floor(pageRaw) : 1;
 
-  const rows = await db
+  const shelfCounts = db
+    .select({
+      active: sql<number>`count(*) filter (where ${projects.deletedAt} is null and ${projects.archivedAt} is null)::int`,
+      archived: sql<number>`count(*) filter (where ${projects.deletedAt} is null and ${projects.archivedAt} is not null)::int`,
+      deleted: sql<number>`count(*) filter (where ${projects.deletedAt} is not null)::int`,
+    })
+    .from(projects);
+
+  const rowsQuery = db
     .select({
       project: projects,
       contact: contacts,
@@ -149,11 +173,14 @@ export default async function ProjectsPage({
     .leftJoin(paymentPlans, eq(paymentPlans.projectId, projects.id))
     .leftJoin(applicationDetails, eq(applicationDetails.projectId, projects.id))
     .leftJoin(financeApplications, eq(financeApplications.projectId, projects.id))
+    .where(inView)
     // Newest portal submission first — the order the portal itself lists
     // them in. A job not yet submitted (a lead, say) has no date and goes
     // after every one that has, newest activity first among themselves.
     .orderBy(sql`${applicationDetails.portalSubmittedOn} desc nulls last`, desc(projects.updatedAt))
     .limit(500);
+
+  const [rows, [shelves]] = await Promise.all([rowsQuery, shelfCounts]);
 
   /**
    * Which jobs are blocked, in one query rather than one per row.
@@ -412,7 +439,33 @@ export default async function ProjectsPage({
         />
       </div>
 
+      {/* Nothing to switch between until something has been put away. */}
+      {view !== "active" || shelves?.archived || (canDelete && shelves?.deleted) ? (
+        <nav aria-label={tr("viewsAria")} className="mb-3 flex flex-wrap gap-1.5">
+          {(canDelete ? (["active", "archived", "deleted"] as const) : (["active", "archived"] as const)).map((v) => (
+            <Link
+              key={v}
+              href={v === "active" ? "/projects" : `/projects?view=${v}`}
+              aria-current={view === v ? "page" : undefined}
+              className={`inline-flex h-9 items-center rounded-full border px-3.5 text-[12.5px] font-bold no-underline ${
+                view === v
+                  ? "border-[var(--orange)] bg-[var(--orange-soft)] text-[var(--orange-text)]"
+                  : "border-[var(--line)] bg-[var(--surface)] text-[var(--muted)] hover:bg-[var(--surface-2)]"
+              }`}
+            >
+              {tr(`view.${v}`, { count: shelves?.[v] ?? 0 })}
+            </Link>
+          ))}
+        </nav>
+      ) : null}
+      {view !== "active" ? (
+        <p className="mb-3 text-[13px] text-[var(--muted)]">
+          {tr(view === "archived" ? "archivedNote" : "deletedNote")}
+        </p>
+      ) : null}
+
       <form action="/projects" className="mb-3 flex flex-wrap gap-2.5">
+        {view !== "active" ? <input type="hidden" name="view" value={view} /> : null}
         <input
           name="q"
           defaultValue={q}
@@ -520,7 +573,7 @@ export default async function ProjectsPage({
         </button>
         {filtersOn ? (
           <Link
-            href="/projects"
+            href={view === "active" ? "/projects" : `/projects?view=${view}`}
             className="inline-flex h-11 items-center rounded-lg border border-[var(--line)] bg-[var(--surface)] px-4 text-[13.5px] font-bold text-[var(--navy-text)] no-underline"
           >
             {t("clear")}
@@ -547,7 +600,11 @@ export default async function ProjectsPage({
         <div className="rounded-[var(--radius)] border border-dashed border-[var(--line)] bg-[var(--surface-2)] px-6 py-12 text-center">
           <p className="mb-1 text-[15px] font-semibold">{t("nothingMatches")}</p>
           <p className="text-[13.5px] text-[var(--muted)]">
-            {needle ? t("noMatchQuery", { q }) : t("noMatchFilters")}
+            {needle
+              ? t("noMatchQuery", { q })
+              : view !== "active" && !filtersOn
+                ? tr(view === "archived" ? "archivedEmpty" : "deletedEmpty")
+                : t("noMatchFilters")}
           </p>
         </div>
       ) : (
@@ -623,11 +680,14 @@ export default async function ProjectsPage({
                     </td>
 
                     <td className={td}>
-                      <Link
-                        href={`/projects/${r.project.id}`}
-                        aria-label={`${name} — ${r.project.code}`}
-                        className="absolute inset-0 z-0 no-underline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--orange)]"
-                      />
+                      {/* A deleted customer has no page to open. */}
+                      {view !== "deleted" ? (
+                        <Link
+                          href={`/projects/${r.project.id}`}
+                          aria-label={`${name} — ${r.project.code}`}
+                          className="absolute inset-0 z-0 no-underline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--orange)]"
+                        />
+                      ) : null}
                       <span className="block text-[14px] font-semibold text-[var(--ink)]">
                         {name}
                       </span>
@@ -726,7 +786,7 @@ export default async function ProjectsPage({
                       </td>
                     ) : null}
 
-                    <td className={td}>
+                    <td className={`${td} ${view !== "active" ? "relative z-10" : ""}`}>
                       <span
                         className={`inline-block rounded-full px-2.5 py-1 text-[10.5px] font-bold tracking-[0.04em] uppercase ${
                           r.project.lifecycleStage === "LEAD"
@@ -738,6 +798,11 @@ export default async function ProjectsPage({
                       >
                         {te(`lifecycle.${r.project.lifecycleStage}`)}
                       </span>
+                      {view !== "active" ? (
+                        <span className="mt-1.5 block">
+                          <RestoreButton projectId={r.project.id} from={view} />
+                        </span>
+                      ) : null}
                     </td>
                   </tr>
                 );

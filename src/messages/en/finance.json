@@ -226,6 +226,23 @@
     "payments": "{count, plural, one {# payment} other {# payments}}",
     "open": "Open",
     "total": "Total · {count} customers",
-    "noun": "customers"
+    "noun": "customers",
+    "entries": "Payments & amounts given",
+    "entriesNote": "{period} · newest first · {count} entries",
+    "entriesNone": "Nothing recorded in this period.",
+    "entriesMore": "Showing the latest {shown} of {count}. Narrow the dates or filters to find older ones.",
+    "kindIn": "Received",
+    "kindOut": "Given"
+  },
+  "delete": {
+    "buttonPayment": "Delete payment",
+    "buttonAdvance": "Delete amount given",
+    "titlePayment": "Delete this payment?",
+    "titleAdvance": "Delete this amount given?",
+    "bodyPayment": "It stops counting as received in every total, and the customer’s outstanding goes back up. This cannot be undone here; the audit log keeps a record of it.",
+    "bodyAdvance": "It stops counting as owed back in every total, and the customer’s outstanding goes down. This cannot be undone here; the audit log keeps a record of it.",
+    "cancel": "Cancel",
+    "confirm": "Yes, delete",
+    "deleting": "Deleting…"
   }
 }

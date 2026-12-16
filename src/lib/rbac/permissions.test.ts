@@ -77,6 +77,19 @@ describe("money boundary", () => {
   });
 });
 
+describe("archiving and deleting a customer", () => {
+  it("lets the office archive, and only an admin delete", () => {
+    expect(can(actor("EMPLOYEE"), "project.archive")).toBe(true);
+    expect(can(actor("ADMIN"), "project.delete")).toBe(true);
+    for (const role of ROLES.filter((r) => r !== "ADMIN")) {
+      expect(can(actor(role), "project.delete"), role).toBe(false);
+    }
+    for (const role of ["INSTALLER", "PARTNER"] as const) {
+      expect(can(actor(role), "project.archive"), role).toBe(false);
+    }
+  });
+});
+
 describe("field work is open to every staff role", () => {
   const fieldActions = ["survey.write", "installation.write", "evidence.write", "photo.upload"] as const;
 

@@ -92,6 +92,8 @@ export async function StageShell({
         canSeeMoney={canSeeMoney(actor.roles)}
         canSeeDocuments={can(actor, "document.read")}
         canChangeLifecycle={can(actor, "project.write")}
+        canArchive={can(actor, "project.archive")}
+        canDelete={can(actor, "project.delete")}
       />
 
       <section className="mt-3.5 rounded-[var(--radius)] border border-[var(--line)] bg-[var(--surface)] px-3 pt-3 pb-2 sm:px-5">

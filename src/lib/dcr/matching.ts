@@ -10,6 +10,7 @@ import {
   panelSerials,
   projects,
 } from "@/lib/db/schema";
+import { notDeleted } from "@/lib/projects/live";
 import { normaliseSerial } from "./fields";
 
 export type SerialStatus = "matched" | "missing" | "elsewhere";
@@ -63,6 +64,7 @@ export async function checkSerials(projectId: string, serials: string[]): Promis
       .where(
         and(
           ne(panelSerials.projectId, projectId),
+          notDeleted(),
           inArray(sql`upper(regexp_replace(${panelSerials.serialNo}, '\\s', '', 'g'))`, wanted),
         ),
       ),

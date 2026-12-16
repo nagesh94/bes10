@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { companyBranches, contacts, projects, rooftopDetails } from "@/lib/db/schema";
+import { notDeleted } from "@/lib/projects/live";
 import { QuotationForm } from "@/components/quotations/quotation-form";
 import { emptyQuotation } from "@/lib/quotations/form-values";
 import { quotationMasterOptions } from "@/lib/quotations/master";
@@ -50,7 +51,7 @@ export default async function NewQuotationPage({
       .select({ project: projects, contact: contacts })
       .from(projects)
       .innerJoin(contacts, eq(projects.contactId, contacts.id))
-      .where(eq(projects.id, projectId))
+      .where(and(eq(projects.id, projectId), notDeleted()))
       .limit(1);
 
     if (row) {

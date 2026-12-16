@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { contacts, dcrCertificates, dcrSerials, panelSerials, projects, suppliers, user } from "@/lib/db/schema";
+import { notDeleted } from "@/lib/projects/live";
 import { can } from "@/lib/rbac/permissions";
 import { getActor } from "@/lib/session";
 import { fileHref } from "@/lib/storage/file-url";
@@ -54,7 +55,7 @@ export default async function DcrDetailPage({
         .from(panelSerials)
         .innerJoin(projects, eq(panelSerials.projectId, projects.id))
         .leftJoin(contacts, eq(projects.contactId, contacts.id))
-        .where(inArray(normalised, serials.map((s) => s.serialNo)))
+        .where(and(inArray(normalised, serials.map((s) => s.serialNo)), notDeleted()))
     : [];
 
   const usedBy = (serial: string) => usage.filter((u) => u.serial === serial);

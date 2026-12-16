@@ -75,6 +75,10 @@ export const projects = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
     closedAt: timestamp("closed_at"),
+    /** Put away: off the working lists, still opens, money still counted. */
+    archivedAt: timestamp("archived_at"),
+    /** Soft delete: hidden everywhere until restored. See lib/projects/live.ts. */
+    deletedAt: timestamp("deleted_at"),
   },
   (t) => [
     uniqueIndex("projects_code_idx").on(t.code),

@@ -14,6 +14,7 @@ import {
   quotationScopeOverrides,
   quotations,
 } from "@/lib/db/schema";
+import { notDeleted } from "@/lib/projects/live";
 import { writeAudit } from "@/lib/admin/write-audit";
 import { newId } from "@/lib/projects/code";
 import { SCOPE_ROWS, type ScopeRow } from "@/lib/quotations/content";
@@ -753,6 +754,7 @@ export async function attachableProjects(): Promise<
     })
     .from(projects)
     .innerJoin(contacts, eq(projects.contactId, contacts.id))
+    .where(notDeleted())
     .orderBy(desc(projects.createdAt))
     .limit(300);
 

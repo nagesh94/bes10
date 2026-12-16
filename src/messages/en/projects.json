@@ -234,5 +234,31 @@
       "subsidyStatus": "Subsidy status",
       "subsidyExpected": "Subsidy amount"
     }
+  },
+  "removal": {
+    "more": "More",
+    "working": "Working…",
+    "failed": "That did not go through. Please try again.",
+    "archive": "Archive",
+    "archiveCustomer": "Archive customer",
+    "unarchive": "Take out of archive",
+    "delete": "Delete",
+    "deleteCustomer": "Delete customer",
+    "restore": "Restore",
+    "archiveTitle": "Archive {name}?",
+    "archiveBody": "{code} leaves the projects list, dashboard, installer jobs and service board. Everything is kept, its payments still count in Finance, and you can restore it at any time.",
+    "deleteTitle": "Delete {name}?",
+    "deleteBody": "{code} disappears from every page, and its payments and expenses stop counting in Finance. Nothing is erased: an admin can restore it from Projects → Deleted. If this was a real customer, archive instead.",
+    "archivedBanner": "This customer is archived. It is off the working lists, but everything here is kept.",
+    "viewsAria": "Active, archived or deleted",
+    "view": {
+      "active": "Active ({count})",
+      "archived": "Archived ({count})",
+      "deleted": "Deleted ({count})"
+    },
+    "archivedNote": "Put away but kept. Their payments still count in Finance.",
+    "deletedNote": "Hidden everywhere else and left out of Finance. Restore one to open it again.",
+    "archivedEmpty": "No archived customers.",
+    "deletedEmpty": "No deleted customers."
   }
 }

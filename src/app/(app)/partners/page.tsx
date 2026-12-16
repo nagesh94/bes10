@@ -10,6 +10,7 @@ import {
 } from "@/components/partners/partner-admin";
 import { db } from "@/lib/db";
 import { channelPartners, commissions, contacts, projects } from "@/lib/db/schema";
+import { notDeleted } from "@/lib/projects/live";
 import { can } from "@/lib/rbac/permissions";
 import { getActor } from "@/lib/session";
 
@@ -34,6 +35,7 @@ export default async function PartnersPage() {
     .from(commissions)
     .innerJoin(projects, eq(commissions.projectId, projects.id))
     .innerJoin(contacts, eq(projects.contactId, contacts.id))
+    .where(notDeleted())
     .orderBy(desc(commissions.accruedAt));
 
   const byPartner = new Map<string, { accrued: number; due: number; paid: number; n: number }>();
@@ -95,7 +97,8 @@ export default async function PartnersPage() {
   const awaiting = await db
     .select({ project: projects, contact: contacts })
     .from(projects)
-    .innerJoin(contacts, eq(projects.contactId, contacts.id));
+    .innerJoin(contacts, eq(projects.contactId, contacts.id))
+    .where(notDeleted());
   const pending = awaiting.filter(
     (r) =>
       r.project.referredByPartnerId &&

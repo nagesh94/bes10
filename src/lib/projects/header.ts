@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   applicationDetails,
@@ -9,6 +9,7 @@ import {
   projects,
   rooftopDetails,
 } from "@/lib/db/schema";
+import { notDeleted } from "@/lib/projects/live";
 
 /**
  * Everything the project header and the stage stepper need, in one load.
@@ -24,6 +25,7 @@ export interface ProjectHeaderData {
   fullName: string;
   phone: string;
   lifecycleStage: string;
+  archived: boolean;
   pipelineStage: number;
   completed: Set<number>;
   plantKw: string;
@@ -67,7 +69,7 @@ export async function loadProjectHeader(id: string): Promise<ProjectHeaderData |
       .leftJoin(applicationDetails, eq(applicationDetails.projectId, projects.id))
       .leftJoin(rooftopDetails, eq(rooftopDetails.projectId, projects.id))
       .leftJoin(electricityConnections, eq(electricityConnections.projectId, projects.id))
-      .where(eq(projects.id, id))
+      .where(and(eq(projects.id, id), notDeleted()))
       .limit(1),
     db.select().from(projectStageProgress).where(eq(projectStageProgress.projectId, id)),
     db
@@ -87,6 +89,7 @@ export async function loadProjectHeader(id: string): Promise<ProjectHeaderData |
     fullName: `${contact.firstName} ${contact.lastName ?? ""}`.trim(),
     phone: contact.phone,
     lifecycleStage: project.lifecycleStage,
+    archived: project.archivedAt !== null,
     pipelineStage: project.pipelineStage,
     completed: new Set(
       progress.filter((p) => p.status === "complete").map((p) => p.stageNo),

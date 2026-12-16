@@ -3,6 +3,7 @@ import { Calculator, ClipboardList, FileStack, IndianRupee, Sparkles } from "luc
 import type { ProjectHeaderData } from "@/lib/projects/header";
 import { FlagsChip } from "@/components/projects/flags-chip";
 import { LifecycleSelect } from "@/components/projects/lifecycle-select";
+import { ProjectActions, RestoreButton } from "@/components/projects/project-actions";
 import { useTranslations } from "next-intl";
 
 /* PROSPECT reads with --link rather than --navy: on a dark ground the navy
@@ -32,15 +33,20 @@ export function ProjectHeader({
   canSeeMoney,
   canSeeDocuments,
   canChangeLifecycle = false,
+  canArchive = false,
+  canDelete = false,
 }: {
   data: ProjectHeaderData;
   canSeeMoney: boolean;
   canSeeDocuments: boolean;
   /** Shows the prospect / customer chip as a dropdown. */
   canChangeLifecycle?: boolean;
+  canArchive?: boolean;
+  canDelete?: boolean;
 }) {
   const t = useTranslations("projects.c");
   const te = useTranslations("enums");
+  const tr = useTranslations("projects.removal");
   const meta: Array<{ k: string; v: string; mono?: boolean }> = [
     { k: t("plantSize"), v: data.plantKw },
     { k: t("portalId"), v: data.portalId ?? "—", mono: true },
@@ -55,6 +61,12 @@ export function ProjectHeader({
 
   return (
     <section className="rounded-[var(--radius)] border border-[var(--line)] bg-[var(--surface)] px-5 py-4.5 sm:px-6">
+      {data.archived ? (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-[var(--radius-control)] border border-[var(--amber-border)] bg-[var(--amber-surface)] px-3.5 py-2.5">
+          <p className="min-w-52 flex-1 text-[13px] font-semibold text-[var(--amber-text)]">{tr("archivedBanner")}</p>
+          {canArchive ? <RestoreButton projectId={data.id} from="archived" /> : null}
+        </div>
+      ) : null}
       <div className="flex flex-wrap items-start gap-x-6 gap-y-4">
         <div className="min-w-60 flex-1">
           <div className="mb-1.5 flex flex-wrap items-center gap-2">
@@ -119,6 +131,16 @@ export function ProjectHeader({
               <Sparkles size={15} strokeWidth={2} aria-hidden />
               {t("service")}
             </Link>
+          ) : null}
+          {canArchive || canDelete ? (
+            <ProjectActions
+              projectId={data.id}
+              name={data.fullName}
+              code={data.code}
+              archived={data.archived}
+              canArchive={canArchive}
+              canDelete={canDelete}
+            />
           ) : null}
         </div>
       </div>

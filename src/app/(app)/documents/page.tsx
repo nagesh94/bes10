@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { DocumentRowActions } from "@/components/documents/document-row-actions";
 import { db } from "@/lib/db";
 import { contacts, documents as documentsTable, projects } from "@/lib/db/schema";
+import { notDeleted } from "@/lib/projects/live";
 import { DOC_GROUPS, DOC_TYPES, docGroup, docGroupRank, isDocType } from "@/lib/documents/types";
 import { isRegenerableDocType } from "@/lib/documents/portal-pack";
 import { can } from "@/lib/rbac/permissions";
@@ -77,7 +78,7 @@ export default async function DocumentsPage({
     .from(documentsTable)
     .innerJoin(projects, eq(documentsTable.projectId, projects.id))
     .innerJoin(contacts, eq(projects.contactId, contacts.id))
-    .where(isNull(documentsTable.deletedAt))
+    .where(and(isNull(documentsTable.deletedAt), notDeleted()))
     .orderBy(desc(documentsTable.uploadedAt))
     .limit(500);
 

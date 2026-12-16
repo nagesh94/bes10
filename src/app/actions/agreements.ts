@@ -12,6 +12,7 @@ import {
   documents,
   projects,
 } from "@/lib/db/schema";
+import { notDeleted } from "@/lib/projects/live";
 import { emptyAgreement } from "@/lib/agreements/form-values";
 import { prefillFromProject } from "@/lib/agreements/prefill";
 import { buildAgreementDocx } from "@/lib/documents/agreement";
@@ -686,6 +687,7 @@ export async function attachableProjects(): Promise<
     })
     .from(projects)
     .innerJoin(contacts, eq(projects.contactId, contacts.id))
+    .where(notDeleted())
     .orderBy(desc(projects.createdAt))
     .limit(200);
 

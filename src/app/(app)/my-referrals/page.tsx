@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { channelPartners, commissions, contacts, projects } from "@/lib/db/schema";
+import { notDeleted } from "@/lib/projects/live";
 import { hasRole } from "@/lib/rbac/permissions";
 import { getActor } from "@/lib/session";
 
@@ -53,14 +54,14 @@ export default async function MyReferralsPage() {
     .from(commissions)
     .innerJoin(projects, eq(commissions.projectId, projects.id))
     .innerJoin(contacts, eq(projects.contactId, contacts.id))
-    .where(eq(commissions.partnerId, actor.partnerId))
+    .where(and(eq(commissions.partnerId, actor.partnerId), notDeleted()))
     .orderBy(desc(commissions.accruedAt));
 
   const referred = await db
     .select({ project: projects, contact: contacts })
     .from(projects)
     .innerJoin(contacts, eq(projects.contactId, contacts.id))
-    .where(eq(projects.referredByPartnerId, actor.partnerId));
+    .where(and(eq(projects.referredByPartnerId, actor.partnerId), notDeleted()));
 
   const sum = (status: string) =>
     rows.filter((r) => r.commission.status === status).reduce((n, r) => n + Number(r.commission.amount), 0);

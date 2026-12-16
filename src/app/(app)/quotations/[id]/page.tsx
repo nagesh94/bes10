@@ -10,6 +10,7 @@ import {
   quotationScopeOverrides,
   quotations,
 } from "@/lib/db/schema";
+import { notDeleted } from "@/lib/projects/live";
 import { ChooseQuotation } from "@/components/quotations/choose-quotation";
 import { LinkProject } from "@/components/quotations/link-project";
 import { QuotationControls } from "@/components/quotations/quotation-actions";
@@ -44,7 +45,7 @@ export default async function QuotationPage({ params }: { params: Promise<{ id: 
     .select({ quotation: quotations, projectCode: projects.code })
     .from(quotations)
     .leftJoin(projects, eq(quotations.projectId, projects.id))
-    .where(and(eq(quotations.id, id), isNull(quotations.deletedAt)))
+    .where(and(eq(quotations.id, id), isNull(quotations.deletedAt), notDeleted()))
     .limit(1);
   if (!row) notFound();
 

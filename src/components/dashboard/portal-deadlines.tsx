@@ -3,6 +3,7 @@ import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { getTranslations } from "next-intl/server";
 import { db } from "@/lib/db";
 import { applicationDetails, contacts, projects } from "@/lib/db/schema";
+import { isWorking } from "@/lib/projects/live";
 import { installDeadline, isoDay, portalDay } from "@/lib/portal/deadline";
 import { todayIST } from "@/lib/service/schedule";
 import { DeadlineBadge } from "@/components/projects/deadline-badge";
@@ -36,6 +37,7 @@ export async function PortalDeadlines() {
           isNotNull(applicationDetails.portalSubmittedOn),
           isNull(applicationDetails.portalInstallationOn),
           isNull(projects.closedAt),
+          isWorking(),
         ),
       ),
   ]);

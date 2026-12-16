@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { agreementMilestones, agreements, projects } from "@/lib/db/schema";
+import { notDeleted } from "@/lib/projects/live";
 import { attachableProjects } from "@/app/actions/agreements";
 import { AgreementControls } from "@/components/agreements/agreement-actions";
 import { AgreementForm } from "@/components/agreements/agreement-form";
@@ -30,7 +31,7 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
     .select({ agreement: agreements, projectCode: projects.code })
     .from(agreements)
     .leftJoin(projects, eq(agreements.projectId, projects.id))
-    .where(and(eq(agreements.id, id), isNull(agreements.deletedAt)))
+    .where(and(eq(agreements.id, id), isNull(agreements.deletedAt), notDeleted()))
     .limit(1);
   if (!row) notFound();
 

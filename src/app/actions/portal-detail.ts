@@ -1,9 +1,10 @@
 "use server";
 
-import { eq, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { applicationDetails, auditLog, panelSerials, portalApplications, projects } from "@/lib/db/schema";
+import { notDeleted } from "@/lib/projects/live";
 import { projectsUsingSerials, syncProjectDcr } from "@/lib/dcr/matching";
 import { buildChanges, SPECS, type Change } from "@/lib/portal/detail-changes";
 import { PortalDetailError, parsePortalDetail, type PortalDetail } from "@/lib/portal/detail-parser";
@@ -44,7 +45,7 @@ async function findProject(appNo: string) {
     .select({ id: projects.id, code: projects.code, contactId: projects.contactId })
     .from(applicationDetails)
     .innerJoin(projects, eq(projects.id, applicationDetails.projectId))
-    .where(sql`upper(trim(${applicationDetails.nationalPortalId})) = ${appNo}`)
+    .where(and(sql`upper(trim(${applicationDetails.nationalPortalId})) = ${appNo}`, notDeleted()))
     .limit(1);
   return row ?? null;
 }
@@ -222,6 +223,17 @@ export async function savePortalDetail(text: string, projectId: string, replaceK
       .where(eq(portalApplications.projectId, projectId))
       .limit(1);
     if (!existing) {
+      // An application number is unique here. One held by a deleted customer is
+      // this same application entered again, so its snapshot gives way.
+      const deleted = tx.select({ id: projects.id }).from(projects).where(isNotNull(projects.deletedAt));
+      await tx
+        .delete(portalApplications)
+        .where(
+          and(
+            eq(portalApplications.applicationNumber, shared.applicationNumber),
+            inArray(portalApplications.projectId, deleted),
+          ),
+        );
       await tx.insert(portalApplications).values({ projectId, ...shared, ...snapshot });
     } else {
       const fill = Object.fromEntries(

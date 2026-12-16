@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   contacts,
@@ -12,6 +12,7 @@ import {
   rooftopDetails,
   siteSurveys,
 } from "@/lib/db/schema";
+import { isWorking } from "@/lib/projects/live";
 import { InstallerFooter } from "@/components/shell/installer-header";
 import { StatePill, type TaskState } from "@/components/installer/job-chrome";
 import { hasRole, isOnly } from "@/lib/rbac/permissions";
@@ -44,13 +45,14 @@ export default async function InstallerPage() {
           .innerJoin(projects, eq(projects.id, projectInstallers.projectId))
           .innerJoin(contacts, eq(projects.contactId, contacts.id))
           .leftJoin(rooftopDetails, eq(rooftopDetails.projectId, projects.id))
-          .where(eq(projectInstallers.installerId, actor.id))
+          .where(and(eq(projectInstallers.installerId, actor.id), isWorking()))
           .orderBy(asc(projects.pipelineStage))
       : await db
           .select({ project: projects, contact: contacts, rooftop: rooftopDetails })
           .from(projects)
           .innerJoin(contacts, eq(projects.contactId, contacts.id))
           .leftJoin(rooftopDetails, eq(rooftopDetails.projectId, projects.id))
+          .where(isWorking())
           .orderBy(asc(projects.pipelineStage))
           .limit(50);
 

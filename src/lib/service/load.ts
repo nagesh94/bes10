@@ -10,6 +10,7 @@ import {
   user,
   type ServiceChecklist,
 } from "@/lib/db/schema";
+import { inWorkingProject, isWorking } from "@/lib/projects/live";
 import { assertCan, canSeeMoney } from "@/lib/rbac/permissions";
 import { getActor } from "@/lib/session";
 import {
@@ -248,13 +249,13 @@ export async function loadServiceBoard() {
       .innerJoin(contacts, eq(contacts.id, projects.contactId))
       .leftJoin(rooftopDetails, eq(rooftopDetails.projectId, projects.id))
       .leftJoin(externalRefs, eq(externalRefs.projectId, projects.id))
-      .where(eq(projects.lifecycleStage, "CUSTOMER"))
+      .where(and(eq(projects.lifecycleStage, "CUSTOMER"), isWorking()))
       .orderBy(desc(projects.code)),
     db.select().from(servicePlans),
     db
       .select()
       .from(serviceVisits)
-      .where(isNull(serviceVisits.deletedAt))
+      .where(and(isNull(serviceVisits.deletedAt), inWorkingProject(serviceVisits.projectId)))
       .orderBy(desc(serviceVisits.createdAt)),
   ]);
 

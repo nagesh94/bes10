@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { and, count, desc, eq, ilike, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { agreements, projects } from "@/lib/db/schema";
+import { notDeleted } from "@/lib/projects/live";
 import { AgreementRowActions } from "@/components/agreements/agreement-actions";
 import { ListControls, ListPager } from "@/components/shell/list-controls";
 import { inr } from "@/lib/quotations/content";
@@ -77,6 +78,8 @@ export default async function AgreementsPage({
    */
   const where = and(
     isNull(agreements.deletedAt),
+    // Both queries left-join the project; a standalone one passes.
+    notDeleted(),
     params.status ? eq(agreements.status, params.status) : undefined,
     params.project === "attached" ? isNotNull(agreements.projectId) : undefined,
     params.project === "standalone" ? isNull(agreements.projectId) : undefined,

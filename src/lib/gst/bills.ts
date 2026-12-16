@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { contacts, gstBillItems, gstBills, projects, suppliers, user } from "@/lib/db/schema";
+import { notDeleted } from "@/lib/projects/live";
 import { assertCan } from "@/lib/rbac/permissions";
 import { getActor } from "@/lib/session";
 
@@ -118,6 +119,7 @@ export async function loadGstFormOptions() {
       .select({ id: projects.id, code: projects.code, firstName: contacts.firstName, lastName: contacts.lastName })
       .from(projects)
       .innerJoin(contacts, eq(contacts.id, projects.contactId))
+      .where(notDeleted())
       .orderBy(desc(projects.code)),
   ]);
 

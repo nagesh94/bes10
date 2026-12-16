@@ -19,6 +19,7 @@ import { ListPager } from "@/components/shell/list-controls";
 import { Donut, MonthlyBars, type Series } from "@/components/finance/charts";
 import { RecordPaymentDialog } from "@/components/finance/action-dialogs";
 import { FinanceFilters } from "@/components/finance/finance-filters";
+import { DeleteMoneyRecord } from "@/components/finance/delete-money-record";
 import {
   LOAN_STATUS_LABEL as LOAN_STATUS_LABEL_EN,
   PAY_STATUS_LABEL as PAY_STATUS_LABEL_EN,
@@ -193,6 +194,15 @@ export default async function FinanceDashboard({
   const discountPct = quotedTotal > 0 ? (discountTotal / quotedTotal) * 100 : 0;
   const priced = rows.filter((r) => r.value > 0);
   const avgDeal = priced.length ? booked / priced.length : 0;
+
+  // Every payment and amount given in the period, newest first — the place a
+  // wrong entry can be found and deleted without opening the project.
+  const ENTRY_LIMIT = 50;
+  const entries = [
+    ...periodPayments.map((p) => ({ kind: "payment" as const, id: p.id, projectId: p.projectId, code: p.code, customer: p.customer, amount: p.amount, mode: p.mode, on: p.receivedOn, ref: p.referenceNo, note: null as string | null })),
+    ...periodAdvances.map((a) => ({ kind: "advance" as const, id: a.id, projectId: a.projectId, code: a.code, customer: a.customer, amount: a.amount, mode: a.mode, on: a.paidOn, ref: a.referenceNo, note: a.note })),
+  ].sort((a, b) => (a.on === b.on ? 0 : a.on < b.on ? 1 : -1));
+  const modeLabel = (m: string) => MODE_SERIES.find((s) => s.key === m)?.label ?? RECEIVED_MODE_LABELS[m as ReceivedMode] ?? m;
 
   // ── How the money arrived, in the period ──
   const byMode = new Map<string, { amount: number; count: number; customers: Set<string> }>();
@@ -566,6 +576,68 @@ export default async function FinanceDashboard({
               </ul>
             </Panel>
           </div>
+
+          {/* ── Payments & amounts given ── */}
+          <Panel
+            title={tf("dash.entries")}
+            note={tf("dash.entriesNote", { period: periodLabel, count: entries.length })}
+            className="mb-4 overflow-hidden"
+          >
+            {entries.length === 0 ? (
+              <p className="px-5 py-8 text-center text-[13px] text-[var(--muted)]">{tf("dash.entriesNone")}</p>
+            ) : (
+              <ul className="max-h-[28rem] overflow-y-auto">
+                {entries.slice(0, ENTRY_LIMIT).map((e) => (
+                  <li
+                    key={`${e.kind}-${e.id}`}
+                    className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-[var(--line-soft)] px-5 py-2.5 last:border-b-0"
+                  >
+                    <span
+                      className={`w-16 shrink-0 rounded-full px-2 py-0.5 text-center text-[11px] font-bold ${
+                        e.kind === "payment" ? "bg-[var(--green-soft)] text-[var(--green-text)]" : "bg-[var(--red-soft)] text-[var(--red-text)]"
+                      }`}
+                    >
+                      {e.kind === "payment" ? tf("dash.kindIn") : tf("dash.kindOut")}
+                    </span>
+                    <span className="min-w-40 flex-1">
+                      <Link
+                        href={`/projects/${e.projectId}/payments`}
+                        className="ref text-[12px] font-bold text-[var(--navy-text)] no-underline hover:underline"
+                      >
+                        {e.code}
+                      </Link>{" "}
+                      <span className="text-[13px] font-semibold">{e.customer}</span>
+                      <span className="block text-[11.5px] text-[var(--muted)]">
+                        {e.note ?? modeLabel(e.mode)}
+                        {e.ref ? ` · ${e.ref}` : ""}
+                      </span>
+                    </span>
+                    <span className="text-[12.5px] whitespace-nowrap text-[var(--muted)]">{fmtDay(e.on)}</span>
+                    <span
+                      className={`num w-28 text-right text-[13.5px] font-bold ${e.kind === "advance" ? "text-[var(--red-text)]" : ""}`}
+                    >
+                      {e.kind === "advance" ? "− " : ""}
+                      {inr(e.amount)}
+                    </span>
+                    {canWrite ? (
+                      <DeleteMoneyRecord
+                        kind={e.kind}
+                        id={e.id}
+                        amount={inr(e.amount)}
+                        date={fmtDay(e.on)}
+                        who={`${e.code} · ${e.customer}`}
+                      />
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {entries.length > ENTRY_LIMIT ? (
+              <p className="border-t border-[var(--line-soft)] px-5 py-2.5 text-[12px] text-[var(--muted)]">
+                {tf("dash.entriesMore", { shown: ENTRY_LIMIT, count: entries.length })}
+              </p>
+            ) : null}
+          </Panel>
 
           {/* ── Customers ── */}
           <Panel

@@ -1,6 +1,7 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { contacts, projects } from "@/lib/db/schema";
+import { notDeleted } from "@/lib/projects/live";
 import { installerIdsFor } from "@/lib/projects/crew";
 import { can, type Action } from "@/lib/rbac/permissions";
 import { getActor } from "@/lib/session";
@@ -23,7 +24,7 @@ export async function loadJob(projectId: string, action: Action) {
     .select({ project: projects, contact: contacts })
     .from(projects)
     .innerJoin(contacts, eq(projects.contactId, contacts.id))
-    .where(eq(projects.id, projectId))
+    .where(and(eq(projects.id, projectId), notDeleted()))
     .limit(1);
   if (!row) return null;
 
